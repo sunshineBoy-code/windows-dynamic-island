@@ -10,6 +10,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using DynamicIsland.Models;
 using DynamicIsland.Services;
+using Microsoft.Win32;
 using Brushes = System.Windows.Media.Brushes;
 using Clipboard = System.Windows.Clipboard;
 using Color = System.Windows.Media.Color;
@@ -50,6 +51,8 @@ public partial class MainWindow : Window
     private bool _isHiddenForFullscreen;
     private bool _updatingVolumeSlider;
     private bool _isDraggingOutFile;
+    private bool _isDownloadingUpdate;
+    private bool _micMuted;
     private Point _dragStartPoint;
     private string _activeTab = "media";
 
@@ -72,6 +75,7 @@ public partial class MainWindow : Window
 
         ShelfItemsControl.ItemsSource = _shelfItems;
         ClipItemsControl.ItemsSource = _clipboardItems;
+        LoadPersistedClipboard();
         UpdateTabHighlight();
 
         // 500ms 高频刷新：媒体进度插值、音量/亮度/电量/蓝牙音频设备检测
@@ -133,11 +137,64 @@ public partial class MainWindow : Window
             NativeInterop.RegisterHotKey(_hwnd, NativeInterop.ToggleIslandHotKeyId, NativeInterop.ModAlt, NativeInterop.VkI);
         }
 
+        // 监听分辨率变化、外接屏插拔、休眠唤醒与锁屏解锁，自动重新居中
+        SystemEvents.DisplaySettingsChanged += OnDisplayOrSessionChanged;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+
         InitTrayIcon();
         _visualizer.Start();
         _pollTimer.Start();
         _eqTimer.Start();
         _ = PollSystemAsync();
+    }
+
+    private void OnDisplayOrSessionChanged(object? sender, EventArgs e) => ScheduleRecenter();
+    private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume) ScheduleRecenter();
+    }
+    private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason == SessionSwitchReason.SessionUnlock) ScheduleRecenter();
+    }
+
+    private void ScheduleRecenter()
+    {
+        Dispatcher.BeginInvoke(async () =>
+        {
+            await Task.Delay(350);
+            PositionTopCenter();
+            RebuildTrayMonitorsMenu();
+        });
+    }
+
+    private void LoadPersistedClipboard()
+    {
+        var loaded = ClipboardHistoryService.Load();
+        _clipboardItems.Clear();
+        foreach (var item in loaded)
+        {
+            _clipboardItems.Add(item);
+        }
+        SortAndSaveClipboard(saveToDisk: false);
+        RefreshClipboardVisibility();
+    }
+
+    private void SortAndSaveClipboard(bool saveToDisk = true)
+    {
+        var ordered = _clipboardItems
+            .OrderByDescending(x => x.IsPinned)
+            .ToList();
+        _clipboardItems.Clear();
+        foreach (var item in ordered)
+        {
+            _clipboardItems.Add(item);
+        }
+        if (saveToDisk)
+        {
+            ClipboardHistoryService.Save(_clipboardItems);
+        }
     }
 
     private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
@@ -169,11 +226,24 @@ public partial class MainWindow : Window
         {
             string? textContent = null;
             string kind = "文本";
+            string? imagePath = null;
+            System.Windows.Media.Imaging.BitmapImage? imageThumb = null;
 
             if (Clipboard.ContainsText())
             {
                 textContent = Clipboard.GetText();
                 if (string.IsNullOrWhiteSpace(textContent)) return;
+            }
+            else if (Clipboard.ContainsImage())
+            {
+                var bmpSource = Clipboard.GetImage();
+                if (bmpSource == null) return;
+                var saved = ClipboardHistoryService.SaveClipboardImage(bmpSource);
+                if (string.IsNullOrEmpty(saved.FilePath)) return;
+                kind = "图片";
+                imagePath = saved.FilePath;
+                imageThumb = saved.Thumbnail;
+                textContent = $"图片 ({bmpSource.PixelWidth}×{bmpSource.PixelHeight})";
             }
             else if (Clipboard.ContainsFileDropList())
             {
@@ -184,23 +254,23 @@ public partial class MainWindow : Window
                     ? Path.GetFileName(files[0] ?? string.Empty)
                     : $"{Path.GetFileName(files[0] ?? string.Empty)} 等 {files.Count} 个文件";
             }
-            else if (Clipboard.ContainsImage())
-            {
-                kind = "图片";
-                textContent = $"[剪贴板图片 {DateTime.Now:HH:mm:ss}]";
-            }
             else
             {
                 return;
             }
 
             var preview = textContent.Replace("\r", " ").Replace("\n", " ").Trim();
-            if (preview.Length > 42) preview = preview[..42] + "…";
+            if (preview.Length > 36) preview = preview[..36] + "…";
 
-            var existing = _clipboardItems.FirstOrDefault(x => x.Content == textContent);
-            if (existing != null)
+            bool preservePinned = false;
+            if (imagePath == null)
             {
-                _clipboardItems.Remove(existing);
+                var existing = _clipboardItems.FirstOrDefault(x => x.ImagePath == null && x.Content == textContent);
+                if (existing != null)
+                {
+                    preservePinned = existing.IsPinned;
+                    _clipboardItems.Remove(existing);
+                }
             }
 
             _clipboardItems.Insert(0, new ClipboardEntry
@@ -208,14 +278,22 @@ public partial class MainWindow : Window
                 Content = textContent,
                 Preview = preview,
                 KindBadge = kind,
-                TimeLabel = DateTime.Now.ToString("HH:mm:ss")
+                TimeLabel = DateTime.Now.ToString("HH:mm"),
+                IsPinned = preservePinned,
+                ImagePath = imagePath,
+                Thumbnail = imageThumb
             });
 
-            while (_clipboardItems.Count > 30)
+            // 最多保留 30 条未置顶记录
+            while (_clipboardItems.Count > 35)
             {
-                _clipboardItems.RemoveAt(_clipboardItems.Count - 1);
+                var victim = _clipboardItems.LastOrDefault(x => !x.IsPinned);
+                if (victim == null) break;
+                ClipboardHistoryService.DeleteImageFile(victim.ImagePath);
+                _clipboardItems.Remove(victim);
             }
 
+            SortAndSaveClipboard();
             RefreshClipboardVisibility();
             // 极简隐私提示：只显示“已复制”，不展示具体内容
             ShowToast("✓", "已复制", string.Empty, isAccentBlue: false, durationSeconds: 1.3);
@@ -430,6 +508,7 @@ public partial class MainWindow : Window
 
     private async Task CheckUpdateAsync()
     {
+        if (_isDownloadingUpdate) return;
         SetExpanded(false);
         ShowToast("↻", "检查更新", "正在连接 GitHub...", isAccentBlue: true, durationSeconds: 2.5);
 
@@ -448,24 +527,49 @@ public partial class MainWindow : Window
 
         ShowToast("↑", "发现新版", $"v{result.LatestVersion}", isAccentBlue: true, durationSeconds: 2.5);
         var answer = MessageBox.Show(
-            $"发现新版本 v{result.LatestVersion}（当前版本 v{result.CurrentVersion}）\n\n是否立即前往下载最新安装包？",
+            $"发现新版本 v{result.LatestVersion}（当前版本 v{result.CurrentVersion}）\n\n是否立即在应用内下载并启动更新安装？",
             "Windows 灵动岛 - 发现更新",
             MessageBoxButton.YesNo,
             MessageBoxImage.Information);
 
-        if (answer == MessageBoxResult.Yes)
+        if (answer != MessageBoxResult.Yes) return;
+
+        if (!string.IsNullOrWhiteSpace(result.InstallerDownloadUrl))
         {
-            var targetUrl = !string.IsNullOrWhiteSpace(result.InstallerDownloadUrl)
-                ? result.InstallerDownloadUrl
-                : result.ReleasePageUrl;
-            try
+            _isDownloadingUpdate = true;
+            var progress = new Progress<int>(pct =>
             {
-                Process.Start(new ProcessStartInfo(targetUrl) { UseShellExecute = true });
-            }
-            catch
+                ShowHud("⬇", pct, HudStyle.Volume, autoHide: false);
+            });
+
+            ShowHud("⬇", 0, HudStyle.Volume, autoHide: false);
+            var localExe = await UpdateService.DownloadInstallerAsync(result.InstallerDownloadUrl, progress);
+            _isDownloadingUpdate = false;
+            _isHudVisible = false;
+            RefreshVisualState();
+
+            if (!string.IsNullOrEmpty(localExe) && File.Exists(localExe))
             {
-                // ignore
+                try
+                {
+                    Process.Start(new ProcessStartInfo(localExe) { UseShellExecute = true });
+                    return;
+                }
+                catch
+                {
+                    // fallback to browser
+                }
             }
+            ShowToast("!", "下载失败", "已切换浏览器打开", isAccentBlue: true, durationSeconds: 2.2);
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(result.ReleasePageUrl) { UseShellExecute = true });
+        }
+        catch
+        {
+            // ignore
         }
     }
 
@@ -490,10 +594,22 @@ public partial class MainWindow : Window
         // 2. 时钟
         IdleClockText.Text = DateTime.Now.ToString("HH:mm");
 
-        // 3. 系统音量、音频设备（蓝牙耳机/外设）、电源、笔记本屏幕亮度
+        // 3. 系统音量、音频设备（蓝牙耳机/外设）、电源、笔记本屏幕亮度、麦克风、网速/CPU
         var audio = NativeInterop.ReadAudioStatus();
         var power = NativeInterop.ReadPowerStatus();
         var brightness = NativeInterop.ReadScreenBrightness();
+        var micMuted = NativeInterop.ReadMicMuted();
+        var perf = NativeInterop.ReadPerfSnapshot();
+
+        NetDownText.Text = $"↓ {FormatSpeed(perf.DownloadBytesPerSec)}";
+        NetUpText.Text = $"↑ {FormatSpeed(perf.UploadBytesPerSec)}";
+        CpuRamText.Text = $"CPU {perf.CpuPercent}% · RAM {perf.MemoryPercent}%";
+
+        if (micMuted.HasValue)
+        {
+            _micMuted = micMuted.Value;
+            UpdateMicButtonUi();
+        }
 
         _updatingVolumeSlider = true;
         VolumeSlider.Value = audio.IsMuted ? 0 : audio.VolumePercent;
@@ -580,9 +696,9 @@ public partial class MainWindow : Window
 
     private enum HudStyle { Volume, Battery, Brightness }
 
-    private void ShowHud(string icon, int percent, HudStyle style)
+    private void ShowHud(string icon, int percent, HudStyle style, bool autoHide = true)
     {
-        if (_isExpanded) return;
+        if (_isExpanded && autoHide) return;
 
         HudIconText.Text = icon;
         HudPercentText.Text = $"{percent}%";
@@ -597,7 +713,7 @@ public partial class MainWindow : Window
         _isToastVisible = false;
         _isHudVisible = true;
         _hudHideTimer.Stop();
-        _hudHideTimer.Start();
+        if (autoHide) _hudHideTimer.Start();
         RefreshVisualState();
     }
 
@@ -611,7 +727,7 @@ public partial class MainWindow : Window
             HudView.Visibility = Visibility.Collapsed;
             ToastView.Visibility = Visibility.Collapsed;
             ExpandedView.Visibility = Visibility.Visible;
-            AnimateIsland(506, 224, new CornerRadius(26), topMargin: 8, isDockedBar: false);
+            AnimateIsland(506, 256, new CornerRadius(26), topMargin: 8, isDockedBar: false);
             return;
         }
 
@@ -649,7 +765,12 @@ public partial class MainWindow : Window
             CompactMediaView.Visibility = Visibility.Collapsed;
             DockedBarView.Visibility = Visibility.Visible;
 
-            if (_media.HasSession && _media.IsPlaying)
+            if (_micMuted)
+            {
+                DockedAccentLine.Background = new SolidColorBrush(Color.FromRgb(244, 63, 94));
+                DockedAccentLine.Width = 42;
+            }
+            else if (_media.HasSession && _media.IsPlaying)
             {
                 var c1 = _media.AccentColor ?? Color.FromRgb(56, 189, 248);
                 var c2 = Color.FromRgb(
@@ -886,14 +1007,24 @@ public partial class MainWindow : Window
         NativeInterop.WriteSystemVolume(v);
     }
 
-    // 剪贴板历史交互
+    // 剪贴板历史交互（支持文本与图片原图还原 + 置顶）
     private void ClipRow_Click(object sender, MouseButtonEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: string text } && !string.IsNullOrEmpty(text))
+        if (sender is FrameworkElement { Tag: string id })
         {
+            var entry = _clipboardItems.FirstOrDefault(x => x.Id == id);
+            if (entry == null) return;
             try
             {
-                Clipboard.SetText(text);
+                if (!string.IsNullOrEmpty(entry.ImagePath) && File.Exists(entry.ImagePath))
+                {
+                    var fullImg = ClipboardHistoryService.LoadFullImage(entry.ImagePath);
+                    if (fullImg != null) Clipboard.SetImage(fullImg);
+                }
+                else if (!string.IsNullOrEmpty(entry.Content))
+                {
+                    Clipboard.SetText(entry.Content);
+                }
                 SetExpanded(false);
                 ShowToast("✓", "已复制", string.Empty, isAccentBlue: false, durationSeconds: 1.3);
             }
@@ -904,21 +1035,77 @@ public partial class MainWindow : Window
         }
     }
 
+    private void PinClipItem_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is FrameworkElement { Tag: string id })
+        {
+            var entry = _clipboardItems.FirstOrDefault(x => x.Id == id);
+            if (entry == null) return;
+            entry.IsPinned = !entry.IsPinned;
+            SortAndSaveClipboard();
+        }
+    }
+
     private void RemoveClipItem_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
         if (sender is FrameworkElement { Tag: string id })
         {
             var found = _clipboardItems.FirstOrDefault(x => x.Id == id);
-            if (found != null) _clipboardItems.Remove(found);
+            if (found != null)
+            {
+                ClipboardHistoryService.DeleteImageFile(found.ImagePath);
+                _clipboardItems.Remove(found);
+                ClipboardHistoryService.Save(_clipboardItems);
+            }
             RefreshClipboardVisibility();
         }
     }
 
     private void ClearClipBtn_Click(object sender, RoutedEventArgs e)
     {
-        _clipboardItems.Clear();
+        var unpinned = _clipboardItems.Where(x => !x.IsPinned).ToList();
+        foreach (var item in unpinned)
+        {
+            ClipboardHistoryService.DeleteImageFile(item.ImagePath);
+            _clipboardItems.Remove(item);
+        }
+        ClipboardHistoryService.Save(_clipboardItems);
         RefreshClipboardVisibility();
+    }
+
+    private void MicMuteBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var next = NativeInterop.ToggleMicMute();
+        if (next.HasValue)
+        {
+            _micMuted = next.Value;
+            UpdateMicButtonUi();
+        }
+    }
+
+    private void UpdateMicButtonUi()
+    {
+        if (_micMuted)
+        {
+            MicMuteBtn.Content = "🔇 麦已静音";
+            MicMuteBtn.Background = new SolidColorBrush(Color.FromArgb(65, 244, 63, 94));
+            MicMuteBtn.Foreground = new SolidColorBrush(Color.FromRgb(253, 164, 175));
+        }
+        else
+        {
+            MicMuteBtn.Content = "🎤 麦克风";
+            MicMuteBtn.Background = new SolidColorBrush(Color.FromArgb(22, 255, 255, 255));
+            MicMuteBtn.Foreground = new SolidColorBrush(Color.FromArgb(230, 255, 255, 255));
+        }
+    }
+
+    private static string FormatSpeed(double bytesPerSec)
+    {
+        if (bytesPerSec < 1024) return $"{bytesPerSec:F0} B/s";
+        if (bytesPerSec < 1024 * 1024) return $"{bytesPerSec / 1024.0:F0} KB/s";
+        return $"{bytesPerSec / (1024.0 * 1024.0):F1} MB/s";
     }
 
     private void RefreshClipboardVisibility()
@@ -1106,6 +1293,10 @@ public partial class MainWindow : Window
 
     private void CleanupNative()
     {
+        SystemEvents.DisplaySettingsChanged -= OnDisplayOrSessionChanged;
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+
         if (_hwnd != 0)
         {
             NativeInterop.RemoveClipboardFormatListener(_hwnd);

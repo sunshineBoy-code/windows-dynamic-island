@@ -47,4 +47,21 @@ public sealed class ClipboardEntry
     public string Preview { get; init; } = string.Empty;
     public string TimeLabel { get; init; } = string.Empty;
     public string KindBadge { get; init; } = "文本";
+    public bool IsPinned { get; set; }
+    public string? ImagePath { get; init; }
+    public BitmapImage? Thumbnail { get; set; }
+
+    public bool HasImage => Thumbnail != null;
+    public string PinIcon => IsPinned ? "📌" : "📍";
+    public SolidColorBrush PinForeground => IsPinned
+        ? new SolidColorBrush(Color.FromRgb(251, 191, 36))
+        : new SolidColorBrush(Color.FromArgb(110, 255, 255, 255));
+}
+
+public sealed class PerfSnapshot
+{
+    public int CpuPercent { get; init; }
+    public int MemoryPercent { get; init; }
+    public double DownloadBytesPerSec { get; init; }
+    public double UploadBytesPerSec { get; init; }
 }

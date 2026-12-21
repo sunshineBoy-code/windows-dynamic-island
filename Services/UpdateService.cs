@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net.Http;
 using System.Reflection;
 using System.Text.Json;
@@ -25,10 +26,61 @@ public static class UpdateService
 
     private static HttpClient CreateClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("WindowsDynamicIsland/0.3.0");
+        var client = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("WindowsDynamicIsland/0.5.0");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return client;
+    }
+
+    public static async Task<string?> DownloadInstallerAsync(
+        string downloadUrl,
+        IProgress<int>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var resp = await Http.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            if (!resp.IsSuccessStatusCode) return null;
+
+            var totalBytes = resp.Content.Headers.ContentLength ?? -1L;
+            var fileName = Path.GetFileName(new Uri(downloadUrl).LocalPath);
+            if (string.IsNullOrWhiteSpace(fileName) || !fileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                fileName = "DynamicIsland-Setup-latest.exe";
+            }
+
+            var targetPath = Path.Combine(Path.GetTempPath(), fileName);
+            await using var netStream = await resp.Content.ReadAsStreamAsync(cancellationToken);
+            await using var fs = File.Open(targetPath, FileMode.Create, FileAccess.Write, FileShare.None);
+
+            var buffer = new byte[65536];
+            long received = 0;
+            int lastReported = -1;
+            int bytesRead;
+
+            while ((bytesRead = await netStream.ReadAsync(buffer, cancellationToken)) > 0)
+            {
+                await fs.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
+                received += bytesRead;
+
+                if (totalBytes > 0)
+                {
+                    int pct = (int)Math.Clamp(received * 100L / totalBytes, 0, 100);
+                    if (pct != lastReported)
+                    {
+                        lastReported = pct;
+                        progress?.Report(pct);
+                    }
+                }
+            }
+
+            progress?.Report(100);
+            return targetPath;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     public static string GetCurrentVersionString()

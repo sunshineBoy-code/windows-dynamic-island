@@ -1,4 +1,5 @@
 using System.Management;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using DynamicIsland.Models;
 using NAudio.CoreAudioApi;
@@ -18,6 +19,26 @@ public static class NativeInterop
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetSystemPowerStatus(out PowerStatusStruct status);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetSystemTimes(out ulong idleTime, out ulong kernelTime, out ulong userTime);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx lpBuffer);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryStatusEx
+    {
+        public uint dwLength;
+        public uint dwMemoryLoad;
+        public ulong ullTotalPhys;
+        public ulong ullAvailPhys;
+        public ulong ullTotalPageFile;
+        public ulong ullAvailPageFile;
+        public ulong ullTotalVirtual;
+        public ulong ullAvailVirtual;
+        public ulong ullAvailExtendedVirtual;
+    }
 
     [DllImport("shell32.dll")]
     private static extern int SHQueryUserNotificationState(out int state);
@@ -154,5 +175,111 @@ public static class NativeInterop
         {
             // ignore
         }
+    }
+
+    public static bool? ReadMicMuted()
+    {
+        try
+        {
+            using var enumerator = new MMDeviceEnumerator();
+            using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
+            return device.AudioEndpointVolume.Mute;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static bool? ToggleMicMute()
+    {
+        try
+        {
+            using var enumerator = new MMDeviceEnumerator();
+            using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
+            var next = !device.AudioEndpointVolume.Mute;
+            device.AudioEndpointVolume.Mute = next;
+            return next;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static ulong _prevIdle;
+    private static ulong _prevKernel;
+    private static ulong _prevUser;
+    private static long _prevNetRx;
+    private static long _prevNetTx;
+    private static DateTime _prevPerfTime = DateTime.MinValue;
+
+    public static PerfSnapshot ReadPerfSnapshot()
+    {
+        int cpu = 0;
+        if (GetSystemTimes(out var idle, out var kernel, out var user))
+        {
+            if (_prevKernel > 0 || _prevUser > 0)
+            {
+                var idleDiff = idle - _prevIdle;
+                var totalDiff = (kernel - _prevKernel) + (user - _prevUser);
+                if (totalDiff > 0)
+                {
+                    cpu = (int)Math.Clamp(Math.Round((1.0 - (double)idleDiff / totalDiff) * 100.0), 0, 100);
+                }
+            }
+            _prevIdle = idle;
+            _prevKernel = kernel;
+            _prevUser = user;
+        }
+
+        int mem = 0;
+        var memStatus = new MemoryStatusEx { dwLength = (uint)Marshal.SizeOf<MemoryStatusEx>() };
+        if (GlobalMemoryStatusEx(ref memStatus))
+        {
+            mem = (int)Math.Clamp(memStatus.dwMemoryLoad, 0, 100);
+        }
+
+        long totalRx = 0, totalTx = 0;
+        try
+        {
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (nic.OperationalStatus != OperationalStatus.Up) continue;
+                if (nic.NetworkInterfaceType == NetworkInterfaceType.Loopback ||
+                    nic.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
+
+                var stats = nic.GetIPStatistics();
+                totalRx += stats.BytesReceived;
+                totalTx += stats.BytesSent;
+            }
+        }
+        catch
+        {
+            // ignore
+        }
+
+        double downBps = 0, upBps = 0;
+        var now = DateTime.UtcNow;
+        if (_prevPerfTime != DateTime.MinValue)
+        {
+            var secs = (now - _prevPerfTime).TotalSeconds;
+            if (secs > 0.1)
+            {
+                downBps = Math.Max(0, (totalRx - _prevNetRx) / secs);
+                upBps = Math.Max(0, (totalTx - _prevNetTx) / secs);
+            }
+        }
+        _prevNetRx = totalRx;
+        _prevNetTx = totalTx;
+        _prevPerfTime = now;
+
+        return new PerfSnapshot
+        {
+            CpuPercent = cpu,
+            MemoryPercent = mem,
+            DownloadBytesPerSec = downBps,
+            UploadBytesPerSec = upBps
+        };
     }
 }

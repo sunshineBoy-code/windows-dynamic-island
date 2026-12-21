@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Dynamic Island"
         Width="560"
-        Height="290"
+        Height="310"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -176,10 +176,11 @@
                 </Grid>
 
                 <!-- 5. 展开态大卡片 -->
-                <Grid x:Name="ExpandedView" Margin="16,14,16,14" Visibility="Collapsed" Cursor="Arrow">
+                <Grid x:Name="ExpandedView" Margin="16,14,16,12" Visibility="Collapsed" Cursor="Arrow">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <!-- 顶部栏：4 个 Tab 切换 + 电量 + 收起按钮 -->
@@ -295,20 +296,36 @@
                                     <ItemsControl x:Name="ClipItemsControl">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="#12FFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" CornerRadius="9" Padding="9,6" Margin="0,0,0,5" Cursor="Hand" MouseLeftButtonUp="ClipRow_Click" Tag="{Binding Content}">
+                                                <Border Background="#12FFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" CornerRadius="9" Padding="8,5" Margin="0,0,0,5" Cursor="Hand" MouseLeftButtonUp="ClipRow_Click" Tag="{Binding Id}">
                                                     <Grid>
                                                         <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
                                                             <ColumnDefinition Width="Auto"/>
                                                             <ColumnDefinition Width="*"/>
                                                             <ColumnDefinition Width="Auto"/>
                                                             <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
                                                         </Grid.ColumnDefinitions>
-                                                        <Border Background="#2434D399" CornerRadius="4" Padding="5,1" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                        <Border Background="#2434D399" CornerRadius="4" Padding="5,1" Margin="0,0,7,0" VerticalAlignment="Center">
                                                             <TextBlock Text="{Binding KindBadge}" Foreground="#6EE7B7" FontSize="9" FontWeight="Bold"/>
                                                         </Border>
-                                                        <TextBlock Grid.Column="1" Text="{Binding Preview}" Foreground="#F0FFFFFF" FontSize="11.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Content}"/>
-                                                        <TextBlock Grid.Column="2" Text="{Binding TimeLabel}" Foreground="#59FFFFFF" FontSize="10" Margin="8,0,6,0" VerticalAlignment="Center"/>
-                                                        <Button Grid.Column="3" Content="×" Width="18" Height="18" FontSize="10" Style="{StaticResource IconCircleButton}" Click="RemoveClipItem_Click" Tag="{Binding Id}"/>
+                                                        <Border Grid.Column="1" Width="34" Height="22" CornerRadius="4" ClipToBounds="True" Margin="0,0,7,0" VerticalAlignment="Center">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding HasImage}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                            <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                                                        </Border>
+                                                        <TextBlock Grid.Column="2" Text="{Binding Preview}" Foreground="#F0FFFFFF" FontSize="11.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Content}"/>
+                                                        <TextBlock Grid.Column="3" Text="{Binding TimeLabel}" Foreground="#59FFFFFF" FontSize="9.5" Margin="6,0,4,0" VerticalAlignment="Center"/>
+                                                        <Button Grid.Column="4" Content="{Binding PinIcon}" Foreground="{Binding PinForeground}" Width="20" Height="20" FontSize="10" Style="{StaticResource IconCircleButton}" Click="PinClipItem_Click" Tag="{Binding Id}" ToolTip="置顶 / 取消置顶"/>
+                                                        <Button Grid.Column="5" Content="×" Width="18" Height="18" FontSize="10" Style="{StaticResource IconCircleButton}" Click="RemoveClipItem_Click" Tag="{Binding Id}" ToolTip="删除"/>
                                                     </Grid>
                                                 </Border>
                                             </DataTemplate>
@@ -318,9 +335,9 @@
                             </Grid>
                         </Border>
 
-                        <Grid Grid.Row="1" Margin="2,8,2,0">
-                            <TextBlock Text="点击任意记录即可重新复制到剪贴板" Foreground="#59FFFFFF" FontSize="10" VerticalAlignment="Center"/>
-                            <Button Content="清空记录" HorizontalAlignment="Right" Style="{StaticResource PillTabButton}" Background="#14FFFFFF" Click="ClearClipBtn_Click"/>
+                        <Grid Grid.Row="1" Margin="2,6,2,0">
+                            <TextBlock Text="点击复用（支持图片原图），置顶项重启自动保留" Foreground="#59FFFFFF" FontSize="10" VerticalAlignment="Center"/>
+                            <Button Content="清空未置顶" HorizontalAlignment="Right" Style="{StaticResource PillTabButton}" Background="#14FFFFFF" Click="ClearClipBtn_Click"/>
                         </Grid>
                     </Grid>
 
@@ -396,6 +413,23 @@
                             <Button Content="↺" Margin="8,0,0,0" Background="#1AFFFFFF" Style="{StaticResource IconCircleButton}" Click="TimerResetBtn_Click" ToolTip="重置"/>
                         </StackPanel>
                     </Grid>
+                    <!-- 底部迷你系统状态与麦克风静音栏 -->
+                    <Border Grid.Row="2" Margin="0,10,0,0" Padding="10,5" Background="#0DFFFFFF" BorderBrush="#12FFFFFF" BorderThickness="1" CornerRadius="10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock x:Name="NetDownText" Text="↓ 0 KB/s" Foreground="#7DD3FC" FontSize="10.5" FontWeight="Medium" Margin="0,0,10,0"/>
+                                <TextBlock x:Name="NetUpText" Text="↑ 0 KB/s" Foreground="#C4B5FD" FontSize="10.5" FontWeight="Medium" Margin="0,0,12,0"/>
+                                <TextBlock x:Name="CpuRamText" Text="CPU 0% · RAM 0%" Foreground="#80FFFFFF" FontSize="10.5"/>
+                            </StackPanel>
+
+                            <Button x:Name="MicMuteBtn" Grid.Column="1" Content="🎤 麦克风" FontSize="10.5" Padding="9,3" Background="#16FFFFFF" Foreground="#E6FFFFFF" Style="{StaticResource PillTabButton}" Click="MicMuteBtn_Click" ToolTip="一键切换麦克风静音"/>
+                        </Grid>
+                    </Border>
                 </Grid>
             </Grid>
         </Border>
