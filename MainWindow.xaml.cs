@@ -33,7 +33,9 @@ public partial class MainWindow : Window
     private readonly Random _rng = new();
 
     private Forms.NotifyIcon? _trayIcon;
+    private Forms.ToolStripMenuItem? _trayAutoDockItem;
     private nint _hwnd;
+    private bool _autoDockIdle = true;
     private bool _isExpanded;
     private bool _isHudVisible;
     private bool _isToastVisible;
@@ -64,14 +66,14 @@ public partial class MainWindow : Window
         _eqTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(160) };
         _eqTimer.Tick += (_, _) => TickEqualizer();
 
-        _hoverExpandTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(190) };
+        _hoverExpandTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
         _hoverExpandTimer.Tick += (_, _) =>
         {
             _hoverExpandTimer.Stop();
             SetExpanded(true);
         };
 
-        _leaveCollapseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(580) };
+        _leaveCollapseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _leaveCollapseTimer.Tick += (_, _) =>
         {
             _leaveCollapseTimer.Stop();
@@ -232,6 +234,18 @@ public partial class MainWindow : Window
             Show();
             SetExpanded(!_isExpanded);
         }));
+        _trayAutoDockItem = new Forms.ToolStripMenuItem("空闲自动收纳为顶部细条")
+        {
+            Checked = _autoDockIdle,
+            CheckOnClick = true
+        };
+        _trayAutoDockItem.Click += (_, _) => Dispatcher.Invoke(() =>
+        {
+            _autoDockIdle = _trayAutoDockItem.Checked;
+            MenuAutoDockItem.IsChecked = _autoDockIdle;
+            RefreshVisualState();
+        });
+        menu.Items.Add(_trayAutoDockItem);
         menu.Items.Add("检查更新...", null, (_, _) => Dispatcher.Invoke(() => _ = CheckUpdateAsync()));
         menu.Items.Add("显示 / 隐藏灵动岛", null, (_, _) => Dispatcher.Invoke(() =>
         {
@@ -426,12 +440,13 @@ public partial class MainWindow : Window
     {
         if (_isExpanded)
         {
+            DockedBarView.Visibility = Visibility.Collapsed;
             IdleView.Visibility = Visibility.Collapsed;
             CompactMediaView.Visibility = Visibility.Collapsed;
             HudView.Visibility = Visibility.Collapsed;
             ToastView.Visibility = Visibility.Collapsed;
             ExpandedView.Visibility = Visibility.Visible;
-            AnimateIsland(506, 224, 26);
+            AnimateIsland(506, 224, new CornerRadius(26), topMargin: 8, isDockedBar: false);
             return;
         }
 
@@ -439,11 +454,12 @@ public partial class MainWindow : Window
 
         if (_isToastVisible)
         {
+            DockedBarView.Visibility = Visibility.Collapsed;
             IdleView.Visibility = Visibility.Collapsed;
             CompactMediaView.Visibility = Visibility.Collapsed;
             HudView.Visibility = Visibility.Collapsed;
             ToastView.Visibility = Visibility.Visible;
-            AnimateIsland(308, 40, 20);
+            AnimateIsland(308, 40, new CornerRadius(20), topMargin: 8, isDockedBar: false);
             return;
         }
 
@@ -451,14 +467,47 @@ public partial class MainWindow : Window
 
         if (_isHudVisible)
         {
+            DockedBarView.Visibility = Visibility.Collapsed;
             IdleView.Visibility = Visibility.Collapsed;
             CompactMediaView.Visibility = Visibility.Collapsed;
             HudView.Visibility = Visibility.Visible;
-            AnimateIsland(246, 40, 20);
+            AnimateIsland(246, 40, new CornerRadius(20), topMargin: 8, isDockedBar: false);
             return;
         }
 
         HudView.Visibility = Visibility.Collapsed;
+
+        // 默认模式：不用时自动贴顶收纳为一条纤薄的黑色长方形，不遮挡屏幕顶部标签栏
+        if (_autoDockIdle)
+        {
+            IdleView.Visibility = Visibility.Collapsed;
+            CompactMediaView.Visibility = Visibility.Collapsed;
+            DockedBarView.Visibility = Visibility.Visible;
+
+            if (_media.HasSession && _media.IsPlaying)
+            {
+                DockedAccentLine.Background = new LinearGradientBrush(
+                    Color.FromRgb(56, 189, 248),
+                    Color.FromRgb(167, 139, 250),
+                    0);
+                DockedAccentLine.Width = 52;
+            }
+            else if (_pomodoroRunning)
+            {
+                DockedAccentLine.Background = new SolidColorBrush(Color.FromRgb(251, 146, 60));
+                DockedAccentLine.Width = 44;
+            }
+            else
+            {
+                DockedAccentLine.Background = new SolidColorBrush(Color.FromArgb(56, 255, 255, 255));
+                DockedAccentLine.Width = 34;
+            }
+
+            AnimateIsland(132, 7, new CornerRadius(0, 0, 7, 7), topMargin: 0, isDockedBar: true);
+            return;
+        }
+
+        DockedBarView.Visibility = Visibility.Collapsed;
 
         if (_media.HasSession)
         {
@@ -466,7 +515,7 @@ public partial class MainWindow : Window
             CompactMediaView.Visibility = Visibility.Visible;
             CompactTimerPill.Visibility = _pomodoroRunning ? Visibility.Visible : Visibility.Collapsed;
             CompactTimerText.Text = FormatDuration(_pomodoroSeconds);
-            AnimateIsland(_pomodoroRunning ? 324 : 260, 40, 20);
+            AnimateIsland(_pomodoroRunning ? 324 : 260, 40, new CornerRadius(20), topMargin: 8, isDockedBar: false);
             return;
         }
 
@@ -476,19 +525,19 @@ public partial class MainWindow : Window
         {
             IdleRightBadge.Text = $"🍅 {FormatDuration(_pomodoroSeconds)}";
             IdleRightBadge.Foreground = new SolidColorBrush(Color.FromRgb(251, 146, 60));
-            AnimateIsland(210, 38, 19);
+            AnimateIsland(210, 38, new CornerRadius(19), topMargin: 8, isDockedBar: false);
         }
         else
         {
             IdleRightBadge.Text = "灵动岛";
             IdleRightBadge.Foreground = new SolidColorBrush(Color.FromArgb(115, 255, 255, 255));
-            AnimateIsland(166, 38, 19);
+            AnimateIsland(166, 38, new CornerRadius(19), topMargin: 8, isDockedBar: false);
         }
     }
 
-    private void AnimateIsland(double targetWidth, double targetHeight, double targetRadius)
+    private void AnimateIsland(double targetWidth, double targetHeight, CornerRadius targetRadius, double topMargin, bool isDockedBar)
     {
-        var duration = TimeSpan.FromMilliseconds(260);
+        var duration = TimeSpan.FromMilliseconds(240);
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
 
         if (Math.Abs(IslandBorder.Width - targetWidth) > 0.5)
@@ -500,7 +549,14 @@ public partial class MainWindow : Window
             IslandBorder.BeginAnimation(HeightProperty, new DoubleAnimation(targetHeight, duration) { EasingFunction = ease });
         }
 
-        IslandBorder.CornerRadius = new CornerRadius(targetRadius);
+        var targetMargin = new Thickness(0, topMargin, 0, 0);
+        if (Math.Abs(IslandBorder.Margin.Top - topMargin) > 0.5)
+        {
+            IslandBorder.BeginAnimation(MarginProperty, new ThicknessAnimation(targetMargin, duration) { EasingFunction = ease });
+        }
+
+        IslandBorder.CornerRadius = targetRadius;
+        IslandBorder.BorderThickness = isDockedBar ? new Thickness(1, 0, 1, 1) : new Thickness(1);
     }
 
     private void SetExpanded(bool expanded)
@@ -610,6 +666,12 @@ public partial class MainWindow : Window
 
     // 胶囊右键菜单事件
     private void MenuToggleExpand_Click(object sender, RoutedEventArgs e) => SetExpanded(!_isExpanded);
+    private void MenuAutoDock_Click(object sender, RoutedEventArgs e)
+    {
+        _autoDockIdle = MenuAutoDockItem.IsChecked;
+        if (_trayAutoDockItem != null) _trayAutoDockItem.Checked = _autoDockIdle;
+        RefreshVisualState();
+    }
     private void MenuCheckUpdate_Click(object sender, RoutedEventArgs e) => _ = CheckUpdateAsync();
     private void MenuCenter_Click(object sender, RoutedEventArgs e) => PositionTopCenter();
     private void MenuHide_Click(object sender, RoutedEventArgs e) => Hide();

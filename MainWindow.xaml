@@ -17,15 +17,27 @@
         Loaded="Window_Loaded">
 
     <Grid Background="Transparent">
+        <!-- 顶部隐形扩展触发热区（高度14px，鼠标轻推屏幕顶部中央即可轻松唤醒纤薄黑条） -->
+        <Border x:Name="TopTriggerZone"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Width="200"
+                Height="14"
+                Background="#01000000"
+                Cursor="Hand"
+                MouseEnter="IslandBorder_MouseEnter"
+                MouseLeave="IslandBorder_MouseLeave"
+                MouseLeftButtonUp="IslandBorder_MouseLeftButtonUp"/>
+
         <!-- 灵动岛主体胶囊（仅此区域接收鼠标事件，外部透明区域自动穿透） -->
         <Border x:Name="IslandBorder"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
-                Margin="0,8,0,0"
-                Width="166"
-                Height="38"
-                CornerRadius="19"
-                BorderThickness="1"
+                Margin="0,0,0,0"
+                Width="132"
+                Height="7"
+                CornerRadius="0,0,7,7"
+                BorderThickness="1,0,1,1"
                 BorderBrush="#24FFFFFF"
                 ClipToBounds="True"
                 Cursor="Hand"
@@ -35,6 +47,7 @@
             <Border.ContextMenu>
                 <ContextMenu>
                     <MenuItem Header="展开 / 收起面板" Click="MenuToggleExpand_Click"/>
+                    <MenuItem x:Name="MenuAutoDockItem" Header="空闲自动收纳为顶部细条" IsCheckable="True" IsChecked="True" Click="MenuAutoDock_Click"/>
                     <MenuItem Header="检查更新..." Click="MenuCheckUpdate_Click"/>
                     <MenuItem Header="重新居中" Click="MenuCenter_Click"/>
                     <Separator/>
@@ -53,8 +66,20 @@
             </Border.Effect>
 
             <Grid>
+                <!-- 0. 顶部收纳极简黑条态（空闲时几乎零占地） -->
+                <Grid x:Name="DockedBarView" Visibility="Visible">
+                    <Border x:Name="DockedAccentLine"
+                            Height="2"
+                            Width="36"
+                            CornerRadius="1"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Margin="0,0,0,1.5"
+                            Background="#38FFFFFF"/>
+                </Grid>
+
                 <!-- 1. 休眠态胶囊 -->
-                <Grid x:Name="IdleView" Margin="14,0" Visibility="Visible">
+                <Grid x:Name="IdleView" Margin="14,0" Visibility="Collapsed">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
