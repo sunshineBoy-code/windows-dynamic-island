@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{Manager, PhysicalPosition, State};
+use tauri::{Emitter, Manager, PhysicalPosition, State};
 
 #[derive(Debug, Clone, Copy)]
 struct IslandHitbox {
@@ -126,10 +126,11 @@ pub fn run() {
         .manage(AppState { hitbox })
         .setup(move |app| {
             // 系统托盘菜单
+            let expand_i = MenuItem::with_id(app, "expand", "展开 / 收起面板", true, None::<&str>)?;
             let toggle_i = MenuItem::with_id(app, "toggle", "显示 / 隐藏灵动岛", true, None::<&str>)?;
             let center_i = MenuItem::with_id(app, "center", "重新居中", true, None::<&str>)?;
             let quit_i = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&toggle_i, &center_i, &quit_i])?;
+            let menu = Menu::with_items(app, &[&expand_i, &toggle_i, &center_i, &quit_i])?;
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
@@ -139,6 +140,13 @@ pub fn run() {
             }
             let _tray = tray_builder
                 .on_menu_event(|app, event| match event.id.as_ref() {
+                    "expand" => {
+                        if let Some(win) = app.get_webview_window("main") {
+                            let _ = win.show();
+                            let _ = win.set_ignore_cursor_events(false);
+                            let _ = win.emit("island-toggle-expand", ());
+                        }
+                    }
                     "toggle" => {
                         if let Some(win) = app.get_webview_window("main") {
                             if win.is_visible().unwrap_or(true) {
@@ -197,21 +205,22 @@ pub fn run() {
                         // 动态鼠标穿透：仅在胶囊本体热区内响应鼠标，周围透明画布完全穿透
                         if let (Some((cx, cy)), Ok(win_pos), Ok(scale)) = (
                             win_api::get_cursor_pos(),
-                            win_handle.outer_position(),
+                            win_handle.inner_position(),
                             win_handle.scale_factor(),
                         ) {
                             let rel_x = (cx - win_pos.x) as f64 / scale;
                             let rel_y = (cy - win_pos.y) as f64 / scale;
 
+                            let margin = 12.0;
                             let inside = hitbox_for_thread
                                 .lock()
                                 .map(|b| {
-                                    rel_x >= b.x
-                                        && rel_x <= b.x + b.width
-                                        && rel_y >= b.y
-                                        && rel_y <= b.y + b.height
+                                    rel_x >= (b.x - margin)
+                                        && rel_x <= (b.x + b.width + margin)
+                                        && rel_y >= (b.y - margin)
+                                        && rel_y <= (b.y + b.height + margin)
                                 })
-                                .unwrap_or(false);
+                                .unwrap_or(true);
 
                             let should_ignore = !inside;
                             if should_ignore != currently_ignoring {

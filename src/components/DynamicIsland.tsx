@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { listen } from "@tauri-apps/api/event";
 import {
   Battery,
   BatteryCharging,
@@ -74,7 +75,22 @@ export const DynamicIsland: React.FC = () => {
   const [pomodoroRunning, setPomodoroRunning] = useState(false);
 
   const shellRef = useRef<HTMLDivElement | null>(null);
+  const hoverTimerRef = useRef<number | null>(null);
   const leaveTimerRef = useRef<number | null>(null);
+
+  // 监听托盘菜单“展开 / 收起”快捷事件
+  useEffect(() => {
+    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
+    let unlisten: (() => void) | undefined;
+    listen("island-toggle-expand", () => {
+      setIsExpanded((prev) => !prev);
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      unlisten?.();
+    };
+  }, []);
 
   // 更新时钟
   useEffect(() => {
@@ -139,9 +155,19 @@ export const DynamicIsland: React.FC = () => {
       window.clearTimeout(leaveTimerRef.current);
       leaveTimerRef.current = null;
     }
+    if (!isExpanded && !hoverTimerRef.current) {
+      hoverTimerRef.current = window.setTimeout(() => {
+        hoverTimerRef.current = null;
+        setIsExpanded(true);
+      }, 220);
+    }
   };
 
   const handleMouseLeave = () => {
+    if (hoverTimerRef.current) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
     if (!isExpanded || isDragOver) return;
     leaveTimerRef.current = window.setTimeout(() => {
       setIsExpanded(false);

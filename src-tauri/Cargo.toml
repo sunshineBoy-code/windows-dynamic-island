@@ -1,6 +1,6 @@
 [package]
 name = "windows-dynamic-island"
-version = "0.1.0"
+version = "0.1.1"
 description = "A macOS-style Dynamic Island for Windows"
 authors = ["DynamicIsland"]
 edition = "2021"

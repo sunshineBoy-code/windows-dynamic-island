@@ -66,8 +66,7 @@ mod imp {
         SHQueryUserNotificationState, QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetCursorPos, GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_NOACTIVATE,
-        WS_EX_TOOLWINDOW,
+        GetCursorPos, GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_TOOLWINDOW,
     };
 
     fn ensure_com() {
@@ -80,8 +79,8 @@ mod imp {
         unsafe {
             let hwnd = HWND(hwnd_raw as *mut core::ffi::c_void);
             let ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-            let next_style =
-                ex_style | (WS_EX_TOOLWINDOW.0 as isize) | (WS_EX_NOACTIVATE.0 as isize);
+            // 仅隐藏任务栏与 Alt+Tab 图标，不设置 WS_EX_NOACTIVATE，避免拦截 WebView2 点击事件
+            let next_style = ex_style | (WS_EX_TOOLWINDOW.0 as isize);
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next_style);
         }
     }
