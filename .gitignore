@@ -1,17 +1,14 @@
-# Dependencies
-node_modules/
-.pnpm-store/
-
-# Build outputs
-dist/
-dist-ssr/
-*.local
-
-# Rust / Tauri
-src-tauri/target/
-src-tauri/gen/schemas/
+# .NET / WPF build outputs
+bin/
+obj/
+publish/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
 
 # IDE & OS
+.vs/
 .vscode/*
 !.vscode/extensions.json
 .idea/

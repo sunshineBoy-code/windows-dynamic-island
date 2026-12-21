@@ -1,4 +1,4 @@
-name: Release Windows Installer
+name: Release Windows Dynamic Island (WPF)
 
 on:
   push:
@@ -10,41 +10,42 @@ permissions:
   contents: write
 
 jobs:
-  publish-tauri:
+  build-and-release:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
         with:
-          node-version: 22
+          dotnet-version: "8.0.x"
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - name: Publish single-file Windows executable
+        run: |
+          dotnet publish DynamicIsland.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -o ./publish
+
+      - name: Rename release artifact
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ([string]::IsNullOrWhiteSpace($tag) -or $tag -eq "main") { $tag = "v0.2.0" }
+          Copy-Item "./publish/DynamicIsland.exe" "./publish/DynamicIsland-$tag-win-x64.exe"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          version: 10
-
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: "./src-tauri -> target"
-
-      - name: Install frontend dependencies
-        run: pnpm install
-
-      - name: Build and release Tauri Windows installer
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tagName: v__VERSION__
-          releaseName: "Windows Dynamic Island v__VERSION__"
-          releaseBody: "Windows 灵动岛安装包发布（支持 NSIS `.exe` 与 `.msi` 安装）。下载下方安装包直接安装即可体验。"
-          releaseDraft: false
-          prerelease: false
-          args: --bundles nsis,msi
+          name: "Windows Dynamic Island ${{ github.ref_name }} (C# WPF 原生版)"
+          body: |
+            ## Windows 灵动岛 C# WPF 原生版
+            - 基于 **.NET 8 WPF** 原生透明窗口重写，胶囊外部像素级自动穿透，内部点击、悬停、滑块拖动与文件拖放 100% 瞬间响应。
+            - **无需安装 .NET 运行时**，下载下方独立单文件 `.exe` 双击即可直接运行！
+          files: |
+            ./publish/DynamicIsland-*-win-x64.exe
