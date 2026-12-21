@@ -13,14 +13,19 @@ using DynamicIsland.Services;
 using Brushes = System.Windows.Media.Brushes;
 using Clipboard = System.Windows.Clipboard;
 using Color = System.Windows.Media.Color;
+using DataFormats = System.Windows.DataFormats;
+using DataObject = System.Windows.DataObject;
+using DragDropEffects = System.Windows.DragDropEffects;
 using Forms = System.Windows.Forms;
 using MessageBox = System.Windows.MessageBox;
+using Point = System.Windows.Point;
 
 namespace DynamicIsland;
 
 public partial class MainWindow : Window
 {
     private readonly MediaService _mediaService = new();
+    private readonly AudioVisualizerService _visualizer = new();
     private readonly ObservableCollection<ShelfItem> _shelfItems = [];
     private readonly ObservableCollection<ClipboardEntry> _clipboardItems = [];
     private readonly DispatcherTimer _pollTimer;
@@ -30,24 +35,30 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _hudHideTimer;
     private readonly DispatcherTimer _toastHideTimer;
     private readonly DispatcherTimer _pomodoroTimer;
-    private readonly Random _rng = new();
 
+    private AppSettings _settings = new();
     private Forms.NotifyIcon? _trayIcon;
     private Forms.ToolStripMenuItem? _trayAutoDockItem;
+    private Forms.ToolStripMenuItem? _trayAutoStartItem;
+    private Forms.ToolStripMenuItem? _trayMonitorsItem;
     private nint _hwnd;
-    private bool _autoDockIdle = true;
+
     private bool _isExpanded;
     private bool _isHudVisible;
     private bool _isToastVisible;
+    private bool _toastHasDetail;
     private bool _isHiddenForFullscreen;
     private bool _updatingVolumeSlider;
-    private bool _suppressNextClipboardToast;
+    private bool _isDraggingOutFile;
+    private Point _dragStartPoint;
     private string _activeTab = "media";
 
     private MediaSnapshot _media = new();
     private int? _lastVolume;
     private bool? _lastMuted;
     private bool? _lastCharging;
+    private int? _lastBrightness;
+    private string? _lastAudioDeviceName;
 
     private int _pomodoroSeconds = 25 * 60;
     private bool _pomodoroRunning;
@@ -55,15 +66,20 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _settings = SettingsService.Load();
+        MenuAutoDockItem.IsChecked = _settings.AutoDockIdle;
+        MenuAutoStartItem.IsChecked = SettingsService.IsAutoStartEnabled();
+
         ShelfItemsControl.ItemsSource = _shelfItems;
         ClipItemsControl.ItemsSource = _clipboardItems;
         UpdateTabHighlight();
 
-        // 500ms 高频刷新，保证汽水音乐等播放器的进度条和秒数实时顺滑同步
+        // 500ms 高频刷新：媒体进度插值、音量/亮度/电量/蓝牙音频设备检测
         _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _pollTimer.Tick += async (_, _) => await PollSystemAsync();
 
-        _eqTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(160) };
+        // 60ms 实时 WASAPI 音频频谱驱动
+        _eqTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
         _eqTimer.Tick += (_, _) => TickEqualizer();
 
         _hoverExpandTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
@@ -77,7 +93,10 @@ public partial class MainWindow : Window
         _leaveCollapseTimer.Tick += (_, _) =>
         {
             _leaveCollapseTimer.Stop();
-            SetExpanded(false);
+            if (!_isDraggingOutFile)
+            {
+                SetExpanded(false);
+            }
         };
 
         _hudHideTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.1) };
@@ -88,7 +107,7 @@ public partial class MainWindow : Window
             RefreshVisualState();
         };
 
-        _toastHideTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.0) };
+        _toastHideTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
         _toastHideTimer.Tick += (_, _) =>
         {
             _toastHideTimer.Stop();
@@ -106,14 +125,16 @@ public partial class MainWindow : Window
         _hwnd = new WindowInteropHelper(this).Handle;
         NativeInterop.HideFromAltTab(_hwnd);
 
-        // 注册原生剪贴板变化监听（毫秒级捕获 Ctrl+C）
+        // 注册剪贴板监听与全局快捷键 Alt+I
         if (HwndSource.FromHwnd(_hwnd) is HwndSource source)
         {
             source.AddHook(WndProc);
             NativeInterop.AddClipboardFormatListener(_hwnd);
+            NativeInterop.RegisterHotKey(_hwnd, NativeInterop.ToggleIslandHotKeyId, NativeInterop.ModAlt, NativeInterop.VkI);
         }
 
         InitTrayIcon();
+        _visualizer.Start();
         _pollTimer.Start();
         _eqTimer.Start();
         _ = PollSystemAsync();
@@ -124,6 +145,20 @@ public partial class MainWindow : Window
         if (msg == NativeInterop.WmClipboardUpdate)
         {
             Dispatcher.BeginInvoke(HandleClipboardChanged);
+        }
+        else if (msg == NativeInterop.WmHotKey && wParam.ToInt32() == NativeInterop.ToggleIslandHotKeyId)
+        {
+            handled = true;
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (!IsVisible)
+                {
+                    PositionTopCenter();
+                    Show();
+                }
+                SetExpanded(!_isExpanded);
+                if (_isExpanded) Activate();
+            });
         }
         return nint.Zero;
     }
@@ -162,7 +197,6 @@ public partial class MainWindow : Window
             var preview = textContent.Replace("\r", " ").Replace("\n", " ").Trim();
             if (preview.Length > 42) preview = preview[..42] + "…";
 
-            // 去重并置顶
             var existing = _clipboardItems.FirstOrDefault(x => x.Content == textContent);
             if (existing != null)
             {
@@ -183,21 +217,16 @@ public partial class MainWindow : Window
             }
 
             RefreshClipboardVisibility();
-
-            if (_suppressNextClipboardToast)
-            {
-                _suppressNextClipboardToast = false;
-            }
-
-            ShowToast("✓", "已复制", preview, isAccentBlue: false);
+            // 极简隐私提示：只显示“已复制”，不展示具体内容
+            ShowToast("✓", "已复制", string.Empty, isAccentBlue: false, durationSeconds: 1.3);
         }
         catch
         {
-            // 其他程序正在占用剪贴板时静默跳过
+            // ignore
         }
     }
 
-    private void ShowToast(string icon, string title, string detail, bool isAccentBlue)
+    private void ShowToast(string icon, string title, string detail, bool isAccentBlue, double durationSeconds = 2.0)
     {
         var accent = isAccentBlue ? Color.FromRgb(56, 189, 248) : Color.FromRgb(52, 211, 153);
         var badgeBg = isAccentBlue ? Color.FromArgb(46, 56, 189, 248) : Color.FromArgb(46, 52, 211, 153);
@@ -207,14 +236,17 @@ public partial class MainWindow : Window
         ToastBadge.Background = new SolidColorBrush(badgeBg);
         ToastTitleText.Text = title;
         ToastTitleText.Foreground = new SolidColorBrush(accent);
-        ToastDetailText.Text = detail;
 
-        // 如果当前处于收起态，弹出绿色回馈胶囊；若正展开则先短暂展示反馈再保持体验流畅
+        _toastHasDetail = !string.IsNullOrWhiteSpace(detail);
+        ToastDetailText.Text = detail;
+        ToastDetailText.Visibility = _toastHasDetail ? Visibility.Visible : Visibility.Collapsed;
+
         if (!_isExpanded)
         {
             _isHudVisible = false;
             _isToastVisible = true;
             _toastHideTimer.Stop();
+            _toastHideTimer.Interval = TimeSpan.FromSeconds(durationSeconds);
             _toastHideTimer.Start();
             RefreshVisualState();
         }
@@ -222,30 +254,84 @@ public partial class MainWindow : Window
 
     private void PositionTopCenter()
     {
-        Left = (SystemParameters.PrimaryScreenWidth - Width) / 2.0;
-        Top = 0;
+        var screens = Forms.Screen.AllScreens;
+        if (screens.Length == 0)
+        {
+            Left = (SystemParameters.PrimaryScreenWidth - Width) / 2.0;
+            Top = 0;
+            return;
+        }
+
+        int idx = Math.Clamp(_settings.MonitorIndex, 0, screens.Length - 1);
+        var targetScreen = screens[idx];
+        var bounds = targetScreen.Bounds;
+
+        // 正确转换不同显示器的物理像素到 WPF 逻辑 DPI 坐标
+        var source = PresentationSource.FromVisual(this);
+        if (source?.CompositionTarget != null)
+        {
+            var transform = source.CompositionTarget.TransformFromDevice;
+            var topLeft = transform.Transform(new Point(bounds.Left, bounds.Top));
+            var bottomRight = transform.Transform(new Point(bounds.Right, bounds.Bottom));
+            var logicalWidth = bottomRight.X - topLeft.X;
+            Left = topLeft.X + (logicalWidth - Width) / 2.0;
+            Top = topLeft.Y;
+        }
+        else
+        {
+            Left = bounds.Left + (bounds.Width - Width) / 2.0;
+            Top = bounds.Top;
+        }
+    }
+
+    private void SelectMonitor(int index)
+    {
+        _settings.MonitorIndex = index;
+        SettingsService.Save(_settings);
+        PositionTopCenter();
+        RebuildTrayMonitorsMenu();
     }
 
     private void InitTrayIcon()
     {
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("展开 / 收起面板", null, (_, _) => Dispatcher.Invoke(() =>
+        menu.Items.Add("展开 / 收起面板 (Alt+I)", null, (_, _) => Dispatcher.Invoke(() =>
         {
             Show();
             SetExpanded(!_isExpanded);
         }));
+
         _trayAutoDockItem = new Forms.ToolStripMenuItem("空闲自动收纳为顶部细条")
         {
-            Checked = _autoDockIdle,
+            Checked = _settings.AutoDockIdle,
             CheckOnClick = true
         };
         _trayAutoDockItem.Click += (_, _) => Dispatcher.Invoke(() =>
         {
-            _autoDockIdle = _trayAutoDockItem.Checked;
-            MenuAutoDockItem.IsChecked = _autoDockIdle;
+            _settings.AutoDockIdle = _trayAutoDockItem.Checked;
+            MenuAutoDockItem.IsChecked = _settings.AutoDockIdle;
+            SettingsService.Save(_settings);
             RefreshVisualState();
         });
         menu.Items.Add(_trayAutoDockItem);
+
+        _trayAutoStartItem = new Forms.ToolStripMenuItem("开机自动启动")
+        {
+            Checked = SettingsService.IsAutoStartEnabled(),
+            CheckOnClick = true
+        };
+        _trayAutoStartItem.Click += (_, _) => Dispatcher.Invoke(() =>
+        {
+            SettingsService.SetAutoStart(_trayAutoStartItem.Checked);
+            MenuAutoStartItem.IsChecked = _trayAutoStartItem.Checked;
+        });
+        menu.Items.Add(_trayAutoStartItem);
+
+        _trayMonitorsItem = new Forms.ToolStripMenuItem("显示屏幕");
+        menu.Items.Add(_trayMonitorsItem);
+        RebuildTrayMonitorsMenu();
+
+        menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("检查更新...", null, (_, _) => Dispatcher.Invoke(() => _ = CheckUpdateAsync()));
         menu.Items.Add("显示 / 隐藏灵动岛", null, (_, _) => Dispatcher.Invoke(() =>
         {
@@ -259,6 +345,12 @@ public partial class MainWindow : Window
         menu.Items.Add("重新居中", null, (_, _) => Dispatcher.Invoke(PositionTopCenter));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("退出", null, (_, _) => Dispatcher.Invoke(ShutdownApp));
+
+        menu.Opening += (_, _) => Dispatcher.Invoke(() =>
+        {
+            if (_trayAutoStartItem != null) _trayAutoStartItem.Checked = SettingsService.IsAutoStartEnabled();
+            RebuildTrayMonitorsMenu();
+        });
 
         System.Drawing.Icon? icon = null;
         try
@@ -295,25 +387,66 @@ public partial class MainWindow : Window
         };
     }
 
+    private void RebuildTrayMonitorsMenu()
+    {
+        if (_trayMonitorsItem == null) return;
+        _trayMonitorsItem.DropDownItems.Clear();
+        var screens = Forms.Screen.AllScreens;
+        for (int i = 0; i < screens.Length; i++)
+        {
+            int captureIndex = i;
+            var s = screens[i];
+            var label = $"屏幕 {i + 1} ({s.Bounds.Width}×{s.Bounds.Height}){(s.Primary ? " [主屏]" : "")}";
+            var item = new Forms.ToolStripMenuItem(label)
+            {
+                Checked = i == Math.Clamp(_settings.MonitorIndex, 0, Math.Max(0, screens.Length - 1))
+            };
+            item.Click += (_, _) => Dispatcher.Invoke(() => SelectMonitor(captureIndex));
+            _trayMonitorsItem.DropDownItems.Add(item);
+        }
+    }
+
+    private void IslandContextMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        MenuAutoDockItem.IsChecked = _settings.AutoDockIdle;
+        MenuAutoStartItem.IsChecked = SettingsService.IsAutoStartEnabled();
+
+        MenuMonitorsItem.Items.Clear();
+        var screens = Forms.Screen.AllScreens;
+        for (int i = 0; i < screens.Length; i++)
+        {
+            int captureIndex = i;
+            var s = screens[i];
+            var mi = new MenuItem
+            {
+                Header = $"屏幕 {i + 1} ({s.Bounds.Width}×{s.Bounds.Height}){(s.Primary ? " [主屏]" : "")}",
+                IsCheckable = true,
+                IsChecked = i == Math.Clamp(_settings.MonitorIndex, 0, Math.Max(0, screens.Length - 1))
+            };
+            mi.Click += (_, _) => SelectMonitor(captureIndex);
+            MenuMonitorsItem.Items.Add(mi);
+        }
+    }
+
     private async Task CheckUpdateAsync()
     {
         SetExpanded(false);
-        ShowToast("↻", "检查更新", "正在连接 GitHub...", isAccentBlue: true);
+        ShowToast("↻", "检查更新", "正在连接 GitHub...", isAccentBlue: true, durationSeconds: 2.5);
 
         var result = await UpdateService.CheckForUpdateAsync();
         if (!result.Success)
         {
-            ShowToast("!", "检查失败", result.ErrorMessage ?? "网络异常", isAccentBlue: true);
+            ShowToast("!", "检查失败", result.ErrorMessage ?? "网络异常", isAccentBlue: true, durationSeconds: 2.4);
             return;
         }
 
         if (!result.HasUpdate)
         {
-            ShowToast("✓", "已是最新", $"当前版本 v{result.CurrentVersion}", isAccentBlue: false);
+            ShowToast("✓", "已是最新", $"v{result.CurrentVersion}", isAccentBlue: false, durationSeconds: 2.0);
             return;
         }
 
-        ShowToast("↑", "发现新版", $"v{result.LatestVersion} 可用", isAccentBlue: true);
+        ShowToast("↑", "发现新版", $"v{result.LatestVersion}", isAccentBlue: true, durationSeconds: 2.5);
         var answer = MessageBox.Show(
             $"发现新版本 v{result.LatestVersion}（当前版本 v{result.CurrentVersion}）\n\n是否立即前往下载最新安装包？",
             "Windows 灵动岛 - 发现更新",
@@ -357,9 +490,10 @@ public partial class MainWindow : Window
         // 2. 时钟
         IdleClockText.Text = DateTime.Now.ToString("HH:mm");
 
-        // 3. 系统音量 & 电源
+        // 3. 系统音量、音频设备（蓝牙耳机/外设）、电源、笔记本屏幕亮度
         var audio = NativeInterop.ReadAudioStatus();
         var power = NativeInterop.ReadPowerStatus();
+        var brightness = NativeInterop.ReadScreenBrightness();
 
         _updatingVolumeSlider = true;
         VolumeSlider.Value = audio.IsMuted ? 0 : audio.VolumePercent;
@@ -377,20 +511,34 @@ public partial class MainWindow : Window
             BatteryText.Visibility = Visibility.Collapsed;
         }
 
-        if (_lastVolume.HasValue && (_lastVolume.Value != audio.VolumePercent || _lastMuted != audio.IsMuted))
+        // 蓝牙耳机 / 音频输出设备切换提示
+        if (!string.IsNullOrWhiteSpace(audio.DeviceName)
+            && !string.IsNullOrWhiteSpace(_lastAudioDeviceName)
+            && !string.Equals(audio.DeviceName, _lastAudioDeviceName, StringComparison.Ordinal))
         {
-            ShowHud(audio.IsMuted ? "🔇" : "🔊", audio.IsMuted ? 0 : audio.VolumePercent, isBattery: false);
+            var shortDev = audio.DeviceName.Length > 22 ? audio.DeviceName[..22] + "…" : audio.DeviceName;
+            ShowToast("🎧", "已连接", shortDev, isAccentBlue: true, durationSeconds: 2.6);
+        }
+        else if (_lastVolume.HasValue && (_lastVolume.Value != audio.VolumePercent || _lastMuted != audio.IsMuted))
+        {
+            ShowHud(audio.IsMuted ? "🔇" : "🔊", audio.IsMuted ? 0 : audio.VolumePercent, HudStyle.Volume);
+        }
+        else if (brightness >= 0 && _lastBrightness.HasValue && _lastBrightness.Value != brightness)
+        {
+            ShowHud("☀", brightness, HudStyle.Brightness);
         }
         else if (_lastCharging.HasValue && _lastCharging.Value != power.IsCharging && power.BatteryPercent >= 0)
         {
-            ShowHud(power.IsCharging ? "⚡" : "🔋", power.BatteryPercent, isBattery: true);
+            ShowHud(power.IsCharging ? "⚡" : "🔋", power.BatteryPercent, HudStyle.Battery);
         }
 
+        _lastAudioDeviceName = audio.DeviceName;
         _lastVolume = audio.VolumePercent;
         _lastMuted = audio.IsMuted;
         _lastCharging = power.IsCharging;
+        if (brightness >= 0) _lastBrightness = brightness;
 
-        // 4. Windows SMTC 媒体信息（带实时插值，精准同步汽水音乐进度）
+        // 4. Windows SMTC 媒体信息（带实时插值 + 专辑主题取色）
         _media = await _mediaService.GetSnapshotAsync();
         ApplyMediaUi();
         RefreshVisualState();
@@ -416,18 +564,35 @@ public partial class MainWindow : Window
             ? Math.Clamp(_media.PositionSeconds / _media.DurationSeconds, 0, 1)
             : 0;
         MediaProgressFill.Width = Math.Round(ratio * trackWidth);
+
+        // 动态应用专辑封面主题色到进度条与音律条
+        if (_media.AccentColor is Color accent)
+        {
+            var lighter = Color.FromRgb(
+                (byte)Math.Min(255, accent.R + 48),
+                (byte)Math.Min(255, accent.G + 48),
+                (byte)Math.Min(255, accent.B + 48));
+            MediaProgressFill.Background = new LinearGradientBrush(accent, lighter, 0);
+            EqBar1.Background = new SolidColorBrush(accent);
+            EqBar2.Background = new SolidColorBrush(lighter);
+        }
     }
 
-    private void ShowHud(string icon, int percent, bool isBattery)
+    private enum HudStyle { Volume, Battery, Brightness }
+
+    private void ShowHud(string icon, int percent, HudStyle style)
     {
         if (_isExpanded) return;
 
         HudIconText.Text = icon;
         HudPercentText.Text = $"{percent}%";
         HudProgressFill.Width = Math.Round((Math.Clamp(percent, 0, 100) / 100.0) * 140.0);
-        HudProgressFill.Background = isBattery
-            ? new LinearGradientBrush(Color.FromRgb(52, 211, 153), Color.FromRgb(45, 212, 191), 0)
-            : new LinearGradientBrush(Color.FromRgb(56, 189, 248), Color.FromRgb(167, 139, 250), 0);
+        HudProgressFill.Background = style switch
+        {
+            HudStyle.Battery => new LinearGradientBrush(Color.FromRgb(52, 211, 153), Color.FromRgb(45, 212, 191), 0),
+            HudStyle.Brightness => new LinearGradientBrush(Color.FromRgb(251, 191, 36), Color.FromRgb(253, 224, 71), 0),
+            _ => new LinearGradientBrush(Color.FromRgb(56, 189, 248), Color.FromRgb(167, 139, 250), 0)
+        };
 
         _isToastVisible = false;
         _isHudVisible = true;
@@ -459,7 +624,7 @@ public partial class MainWindow : Window
             CompactMediaView.Visibility = Visibility.Collapsed;
             HudView.Visibility = Visibility.Collapsed;
             ToastView.Visibility = Visibility.Visible;
-            AnimateIsland(308, 40, new CornerRadius(20), topMargin: 8, isDockedBar: false);
+            AnimateIsland(_toastHasDetail ? 286 : 136, 38, new CornerRadius(19), topMargin: 8, isDockedBar: false);
             return;
         }
 
@@ -477,8 +642,8 @@ public partial class MainWindow : Window
 
         HudView.Visibility = Visibility.Collapsed;
 
-        // 默认模式：不用时自动贴顶收纳为一条纤薄的黑色长方形，不遮挡屏幕顶部标签栏
-        if (_autoDockIdle)
+        // 默认模式：不用时自动贴顶收纳为一条纤薄的黑色长方形
+        if (_settings.AutoDockIdle)
         {
             IdleView.Visibility = Visibility.Collapsed;
             CompactMediaView.Visibility = Visibility.Collapsed;
@@ -486,11 +651,13 @@ public partial class MainWindow : Window
 
             if (_media.HasSession && _media.IsPlaying)
             {
-                DockedAccentLine.Background = new LinearGradientBrush(
-                    Color.FromRgb(56, 189, 248),
-                    Color.FromRgb(167, 139, 250),
-                    0);
-                DockedAccentLine.Width = 52;
+                var c1 = _media.AccentColor ?? Color.FromRgb(56, 189, 248);
+                var c2 = Color.FromRgb(
+                    (byte)Math.Min(255, c1.R + 55),
+                    (byte)Math.Min(255, c1.G + 45),
+                    (byte)Math.Min(255, c1.B + 55));
+                DockedAccentLine.Background = new LinearGradientBrush(c1, c2, 0);
+                DockedAccentLine.Width = 54;
             }
             else if (_pomodoroRunning)
             {
@@ -577,17 +744,18 @@ public partial class MainWindow : Window
 
         if (!_media.IsPlaying)
         {
-            EqBar1.Height = 4;
-            EqBar2.Height = 6;
-            EqBar3.Height = 4;
-            EqBar4.Height = 5;
+            EqBar1.Height = 3.5;
+            EqBar2.Height = 5.5;
+            EqBar3.Height = 3.5;
+            EqBar4.Height = 4.5;
             return;
         }
 
-        EqBar1.Height = _rng.Next(4, 14);
-        EqBar2.Height = _rng.Next(5, 14);
-        EqBar3.Height = _rng.Next(4, 14);
-        EqBar4.Height = _rng.Next(4, 14);
+        var levels = _visualizer.GetLevels();
+        EqBar1.Height = 3 + levels[0] * 11;
+        EqBar2.Height = 3 + levels[1] * 11;
+        EqBar3.Height = 3 + levels[2] * 11;
+        EqBar4.Height = 3 + levels[3] * 11;
     }
 
     private void TickPomodoro()
@@ -598,7 +766,7 @@ public partial class MainWindow : Window
             _pomodoroRunning = false;
             _pomodoroTimer.Stop();
             TimerToggleBtn.Content = "开始专注";
-            ShowToast("🍅", "专注完成", "休息一下吧！", isAccentBlue: false);
+            ShowToast("🍅", "专注完成", "休息一下吧！", isAccentBlue: false, durationSeconds: 3.0);
         }
         else
         {
@@ -649,7 +817,7 @@ public partial class MainWindow : Window
     private void IslandBorder_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
     {
         _hoverExpandTimer.Stop();
-        if (_isExpanded)
+        if (_isExpanded && !_isDraggingOutFile)
         {
             _leaveCollapseTimer.Start();
         }
@@ -668,9 +836,15 @@ public partial class MainWindow : Window
     private void MenuToggleExpand_Click(object sender, RoutedEventArgs e) => SetExpanded(!_isExpanded);
     private void MenuAutoDock_Click(object sender, RoutedEventArgs e)
     {
-        _autoDockIdle = MenuAutoDockItem.IsChecked;
-        if (_trayAutoDockItem != null) _trayAutoDockItem.Checked = _autoDockIdle;
+        _settings.AutoDockIdle = MenuAutoDockItem.IsChecked;
+        if (_trayAutoDockItem != null) _trayAutoDockItem.Checked = _settings.AutoDockIdle;
+        SettingsService.Save(_settings);
         RefreshVisualState();
+    }
+    private void MenuAutoStart_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsService.SetAutoStart(MenuAutoStartItem.IsChecked);
+        if (_trayAutoStartItem != null) _trayAutoStartItem.Checked = MenuAutoStartItem.IsChecked;
     }
     private void MenuCheckUpdate_Click(object sender, RoutedEventArgs e) => _ = CheckUpdateAsync();
     private void MenuCenter_Click(object sender, RoutedEventArgs e) => PositionTopCenter();
@@ -719,12 +893,9 @@ public partial class MainWindow : Window
         {
             try
             {
-                _suppressNextClipboardToast = true;
                 Clipboard.SetText(text);
                 SetExpanded(false);
-                var preview = text.Replace("\r", " ").Replace("\n", " ").Trim();
-                if (preview.Length > 36) preview = preview[..36] + "…";
-                ShowToast("✓", "已重新复制", preview, isAccentBlue: false);
+                ShowToast("✓", "已复制", string.Empty, isAccentBlue: false, durationSeconds: 1.3);
             }
             catch
             {
@@ -786,7 +957,8 @@ public partial class MainWindow : Window
 
     private void Window_DragEnter(object sender, System.Windows.DragEventArgs e)
     {
-        if (!e.Data.GetDataPresent(System.Windows.DataFormats.FileDrop)) return;
+        if (_isDraggingOutFile) return;
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
         _leaveCollapseTimer.Stop();
         _activeTab = "shelf";
         UpdateTabHighlight();
@@ -802,9 +974,10 @@ public partial class MainWindow : Window
     private void Window_Drop(object sender, System.Windows.DragEventArgs e)
     {
         DropZoneBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(38, 255, 255, 255));
-        if (!e.Data.GetDataPresent(System.Windows.DataFormats.FileDrop)) return;
+        if (_isDraggingOutFile) return;
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
 
-        if (e.Data.GetData(System.Windows.DataFormats.FileDrop) is not string[] paths) return;
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
 
         foreach (var path in paths)
         {
@@ -832,8 +1005,46 @@ public partial class MainWindow : Window
         RefreshShelfVisibility();
     }
 
+    // 文件暂存区支持直接拖出到微信 / 浏览器 / 桌面
+    private void ShelfCard_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        _dragStartPoint = e.GetPosition(null);
+    }
+
+    private void ShelfCard_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || _isDraggingOutFile) return;
+
+        var currentPos = e.GetPosition(null);
+        var diff = _dragStartPoint - currentPos;
+        if (Math.Abs(diff.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(diff.Y) < SystemParameters.MinimumVerticalDragDistance)
+        {
+            return;
+        }
+
+        if (sender is FrameworkElement { Tag: string path } && (File.Exists(path) || Directory.Exists(path)))
+        {
+            try
+            {
+                _isDraggingOutFile = true;
+                var data = new DataObject(DataFormats.FileDrop, new[] { path });
+                DragDrop.DoDragDrop((DependencyObject)sender, data, DragDropEffects.Copy);
+            }
+            catch
+            {
+                // ignore
+            }
+            finally
+            {
+                _isDraggingOutFile = false;
+            }
+        }
+    }
+
     private void ShelfCard_Click(object sender, MouseButtonEventArgs e)
     {
+        if (_isDraggingOutFile) return;
         if (sender is FrameworkElement { Tag: string path } && !string.IsNullOrWhiteSpace(path))
         {
             try
@@ -889,21 +1100,25 @@ public partial class MainWindow : Window
 
     private void ShutdownApp()
     {
-        if (_hwnd != 0)
-        {
-            NativeInterop.RemoveClipboardFormatListener(_hwnd);
-        }
-        _trayIcon?.Dispose();
+        CleanupNative();
         System.Windows.Application.Current.Shutdown();
     }
 
-    protected override void OnClosed(EventArgs e)
+    private void CleanupNative()
     {
         if (_hwnd != 0)
         {
             NativeInterop.RemoveClipboardFormatListener(_hwnd);
+            NativeInterop.UnregisterHotKey(_hwnd, NativeInterop.ToggleIslandHotKeyId);
+            _hwnd = 0;
         }
+        _visualizer.Dispose();
         _trayIcon?.Dispose();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        CleanupNative();
         base.OnClosed(e);
     }
 }

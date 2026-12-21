@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "0.3.0"
+  #define MyAppVersion "0.4.0"
 #endif
 
 [Setup]
@@ -7,6 +7,9 @@ AppId={{8E9D5C42-4B7A-4F62-9F22-5A6C1B2D7E31}
 AppName=Windows 灵动岛 (Dynamic Island)
 AppVersion={#MyAppVersion}
 AppPublisher=DynamicIsland
+AppMutex=Global\WindowsDynamicIsland_SingleInstance_Mutex
+CloseApplications=force
+CloseApplicationsFilter=DynamicIsland.exe
 DefaultDirName={autopf}\WindowsDynamicIsland
 DefaultGroupName=Windows 灵动岛
 AllowNoIcons=yes

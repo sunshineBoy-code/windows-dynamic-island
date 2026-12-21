@@ -1,3 +1,4 @@
+using System.Management;
 using System.Runtime.InteropServices;
 using DynamicIsland.Models;
 using NAudio.CoreAudioApi;
@@ -27,7 +28,17 @@ public static class NativeInterop
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool RemoveClipboardFormatListener(nint hwnd);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool RegisterHotKey(nint hWnd, int id, uint fsModifiers, uint vk);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool UnregisterHotKey(nint hWnd, int id);
+
     public const int WmClipboardUpdate = 0x031D;
+    public const int WmHotKey = 0x0312;
+    public const int ToggleIslandHotKeyId = 0x4101;
+    public const uint ModAlt = 0x0001;
+    public const uint VkI = 0x49;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct PowerStatusStruct
@@ -79,6 +90,33 @@ public static class NativeInterop
         };
     }
 
+    private static bool _brightnessUnsupported;
+
+    public static int ReadScreenBrightness()
+    {
+        if (_brightnessUnsupported) return -1;
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                new ManagementScope(@"\\.\root\WMI"),
+                new ObjectQuery("SELECT CurrentBrightness FROM WmiMonitorBrightness"));
+            using var results = searcher.Get();
+            foreach (var obj in results)
+            {
+                if (obj["CurrentBrightness"] != null)
+                {
+                    return Convert.ToInt32(obj["CurrentBrightness"]);
+                }
+            }
+            _brightnessUnsupported = true;
+        }
+        catch
+        {
+            _brightnessUnsupported = true;
+        }
+        return -1;
+    }
+
     public static AudioSnapshot ReadAudioStatus()
     {
         try
@@ -89,7 +127,8 @@ public static class NativeInterop
             return new AudioSnapshot
             {
                 VolumePercent = Math.Clamp(vol, 0, 100),
-                IsMuted = device.AudioEndpointVolume.Mute
+                IsMuted = device.AudioEndpointVolume.Mute,
+                DeviceName = device.FriendlyName ?? string.Empty
             };
         }
         catch

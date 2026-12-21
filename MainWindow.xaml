@@ -45,9 +45,12 @@
                 MouseLeave="IslandBorder_MouseLeave"
                 MouseLeftButtonUp="IslandBorder_MouseLeftButtonUp">
             <Border.ContextMenu>
-                <ContextMenu>
-                    <MenuItem Header="展开 / 收起面板" Click="MenuToggleExpand_Click"/>
+                <ContextMenu Opened="IslandContextMenu_Opened">
+                    <MenuItem Header="展开 / 收起面板 (Alt+I)" Click="MenuToggleExpand_Click"/>
                     <MenuItem x:Name="MenuAutoDockItem" Header="空闲自动收纳为顶部细条" IsCheckable="True" IsChecked="True" Click="MenuAutoDock_Click"/>
+                    <MenuItem x:Name="MenuAutoStartItem" Header="开机自动启动" IsCheckable="True" Click="MenuAutoStart_Click"/>
+                    <MenuItem x:Name="MenuMonitorsItem" Header="显示屏幕"/>
+                    <Separator/>
                     <MenuItem Header="检查更新..." Click="MenuCheckUpdate_Click"/>
                     <MenuItem Header="重新居中" Click="MenuCenter_Click"/>
                     <Separator/>
@@ -163,16 +166,13 @@
 
                 <!-- 4. 消息回馈胶囊（复制成功 / 检查更新反馈） -->
                 <Grid x:Name="ToastView" Margin="14,0" Visibility="Collapsed">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Border x:Name="ToastBadge" Width="20" Height="20" CornerRadius="10" Background="#2E34D399" VerticalAlignment="Center" Margin="0,0,8,0">
-                        <TextBlock x:Name="ToastIconText" Text="✓" Foreground="#34D399" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <TextBlock x:Name="ToastTitleText" Grid.Column="1" Text="已复制" Foreground="#34D399" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <TextBlock x:Name="ToastDetailText" Grid.Column="2" Text="" Foreground="#C8FFFFFF" FontSize="11" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Border x:Name="ToastBadge" Width="20" Height="20" CornerRadius="10" Background="#2E34D399" VerticalAlignment="Center" Margin="0,0,7,0">
+                            <TextBlock x:Name="ToastIconText" Text="✓" Foreground="#34D399" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock x:Name="ToastTitleText" Text="已复制" Foreground="#34D399" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ToastDetailText" Text="" Foreground="#C8FFFFFF" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="170" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                    </StackPanel>
                 </Grid>
 
                 <!-- 5. 展开态大卡片 -->
@@ -347,7 +347,11 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="#14FFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="10" Padding="8" Margin="3" Cursor="Hand" MouseLeftButtonUp="ShelfCard_Click" Tag="{Binding FilePath}">
+                                                <Border Background="#14FFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="10" Padding="8" Margin="3" Cursor="Hand"
+                                                        PreviewMouseLeftButtonDown="ShelfCard_MouseDown"
+                                                        MouseMove="ShelfCard_MouseMove"
+                                                        MouseLeftButtonUp="ShelfCard_Click"
+                                                        Tag="{Binding FilePath}">
                                                     <Grid>
                                                         <Grid.RowDefinitions>
                                                             <RowDefinition Height="Auto"/>
@@ -372,7 +376,7 @@
                         </Border>
 
                         <Grid Grid.Row="1" Margin="2,8,2,0">
-                            <TextBlock Text="支持同时拖入多个文件" Foreground="#59FFFFFF" FontSize="10" VerticalAlignment="Center"/>
+                            <TextBlock Text="单击打开，按住可直接拖出到微信/浏览器/桌面" Foreground="#59FFFFFF" FontSize="10" VerticalAlignment="Center"/>
                             <Button Content="清空暂存区" HorizontalAlignment="Right" Style="{StaticResource PillTabButton}" Background="#14FFFFFF" Click="ClearShelfBtn_Click"/>
                         </Grid>
                     </Grid>

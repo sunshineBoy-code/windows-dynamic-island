@@ -10,7 +10,7 @@
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <AssemblyName>DynamicIsland</AssemblyName>
     <RootNamespace>DynamicIsland</RootNamespace>
-    <Version>0.3.1</Version>
+    <Version>0.4.0</Version>
     <Authors>DynamicIsland</Authors>
     <Product>Windows Dynamic Island</Product>
     <PublishSingleFile>true</PublishSingleFile>
@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="System.Management" Version="8.0.0" />
   </ItemGroup>
 
   <ItemGroup>

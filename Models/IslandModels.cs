@@ -11,6 +11,7 @@ public sealed class MediaSnapshot
     public string Artist { get; init; } = "打开音乐或浏览器视频即可联动";
     public bool IsPlaying { get; init; }
     public BitmapImage? Thumbnail { get; init; }
+    public Color? AccentColor { get; init; }
     public double PositionSeconds { get; init; }
     public double DurationSeconds { get; init; }
 }
@@ -25,6 +26,7 @@ public sealed class AudioSnapshot
 {
     public int VolumePercent { get; init; } = 50;
     public bool IsMuted { get; init; }
+    public string DeviceName { get; init; } = string.Empty;
 }
 
 public sealed class ShelfItem
