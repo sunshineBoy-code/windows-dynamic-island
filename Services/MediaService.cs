@@ -12,6 +12,12 @@ public sealed class MediaService
     private string? _lastTrackKey;
     private BitmapImage? _cachedThumb;
 
+    // 用于平滑插值：记录上次从 SMTC 收到的原始 Position 快照与本地接收时间
+    private double _lastRawPos = -1;
+    private DateTimeOffset _lastRawUpdatedTime = DateTimeOffset.MinValue;
+    private DateTimeOffset _localSyncAnchor = DateTimeOffset.UtcNow;
+    private double _anchoredPos;
+
     private async Task<GlobalSystemMediaTransportControlsSessionManager?> GetManagerAsync()
     {
         if (_manager != null) return _manager;
@@ -32,13 +38,18 @@ public sealed class MediaService
         {
             var manager = await GetManagerAsync();
             var session = manager?.GetCurrentSession();
-            if (session == null) return new MediaSnapshot();
+            if (session == null)
+            {
+                ResetTracking();
+                return new MediaSnapshot();
+            }
 
             var props = await session.TryGetMediaPropertiesAsync();
             var title = props?.Title ?? string.Empty;
             var artist = props?.Artist ?? string.Empty;
             if (string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(artist))
             {
+                ResetTracking();
                 return new MediaSnapshot();
             }
 
@@ -46,16 +57,21 @@ public sealed class MediaService
             var isPlaying = playback?.PlaybackStatus ==
                             GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
 
-            var timeline = session.GetTimelineProperties();
-            var pos = timeline?.Position.TotalSeconds ?? 0;
-            var dur = timeline?.EndTime.TotalSeconds ?? 0;
-
             var trackKey = $"{title}||{artist}";
-            if (trackKey != _lastTrackKey)
+            var trackChanged = trackKey != _lastTrackKey;
+            if (trackChanged)
             {
                 _lastTrackKey = trackKey;
                 _cachedThumb = await LoadThumbnailAsync(props?.Thumbnail);
+                _lastRawPos = -1;
+                _lastRawUpdatedTime = DateTimeOffset.MinValue;
+                _anchoredPos = 0;
+                _localSyncAnchor = DateTimeOffset.UtcNow;
             }
+
+            var timeline = session.GetTimelineProperties();
+            var dur = Math.Max(0, timeline?.EndTime.TotalSeconds ?? 0);
+            var pos = ComputeInterpolatedPosition(timeline, isPlaying, dur);
 
             return new MediaSnapshot
             {
@@ -64,13 +80,104 @@ public sealed class MediaService
                 Artist = artist,
                 IsPlaying = isPlaying,
                 Thumbnail = _cachedThumb,
-                PositionSeconds = Math.Max(0, pos),
-                DurationSeconds = Math.Max(0, dur)
+                PositionSeconds = pos,
+                DurationSeconds = dur
             };
         }
         catch
         {
             return new MediaSnapshot();
+        }
+    }
+
+    /// <summary>
+    /// 汽水音乐、网易云、Chrome 等播放器不会每秒刷新 SMTC Position，
+    /// 而是仅在切歌/暂停/拖动进度条时更新 Position 与 LastUpdatedTime。
+    /// 这里结合 LastUpdatedTime 与本地锚点时钟进行精准插值推算。
+    /// </summary>
+    private double ComputeInterpolatedPosition(
+        GlobalSystemMediaTransportControlsSessionTimelineProperties? timeline,
+        bool isPlaying,
+        double durationSecs)
+    {
+        if (timeline == null) return 0;
+
+        var rawPos = Math.Max(0, timeline.Position.TotalSeconds);
+        var updatedAt = timeline.LastUpdatedTime;
+        var now = DateTimeOffset.UtcNow;
+
+        bool snapshotChanged =
+            Math.Abs(rawPos - _lastRawPos) > 0.05 ||
+            updatedAt != _lastRawUpdatedTime;
+
+        if (snapshotChanged)
+        {
+            _lastRawPos = rawPos;
+            _lastRawUpdatedTime = updatedAt;
+
+            // 如果播放器提供了合理的 LastUpdatedTime（在过去 6 小时内），先补偿从快照到现在的流逝时间
+            if (isPlaying && updatedAt.Year > 2000)
+            {
+                var elapsedSinceUpdate = (now - updatedAt).TotalSeconds;
+                if (elapsedSinceUpdate >= 0 && elapsedSinceUpdate < 21600)
+                {
+                    _anchoredPos = rawPos + elapsedSinceUpdate;
+                }
+                else
+                {
+                    _anchoredPos = rawPos;
+                }
+            }
+            else
+            {
+                _anchoredPos = rawPos;
+            }
+            _localSyncAnchor = now;
+        }
+
+        double computed = _anchoredPos;
+        if (isPlaying)
+        {
+            computed += (now - _localSyncAnchor).TotalSeconds;
+        }
+        else
+        {
+            // 暂停状态固定在当前锚点
+            _anchoredPos = computed;
+            _localSyncAnchor = now;
+        }
+
+        if (durationSecs > 0)
+        {
+            computed = Math.Clamp(computed, 0, durationSecs);
+        }
+        return Math.Max(0, computed);
+    }
+
+    private void ResetTracking()
+    {
+        _lastTrackKey = null;
+        _cachedThumb = null;
+        _lastRawPos = -1;
+        _anchoredPos = 0;
+    }
+
+    public async Task SeekAsync(double targetSeconds)
+    {
+        try
+        {
+            var manager = await GetManagerAsync();
+            var session = manager?.GetCurrentSession();
+            if (session == null) return;
+
+            var ticks = (long)(Math.Max(0, targetSeconds) * TimeSpan.TicksPerSecond);
+            await session.TryChangePlaybackPositionAsync(ticks);
+            _anchoredPos = Math.Max(0, targetSeconds);
+            _localSyncAnchor = DateTimeOffset.UtcNow;
+        }
+        catch
+        {
+            // ignore
         }
     }
 

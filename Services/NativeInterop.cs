@@ -21,6 +21,14 @@ public static class NativeInterop
     [DllImport("shell32.dll")]
     private static extern int SHQueryUserNotificationState(out int state);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool AddClipboardFormatListener(nint hwnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool RemoveClipboardFormatListener(nint hwnd);
+
+    public const int WmClipboardUpdate = 0x031D;
+
     [StructLayout(LayoutKind.Sequential)]
     private struct PowerStatusStruct
     {

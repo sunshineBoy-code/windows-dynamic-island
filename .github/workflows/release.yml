@@ -32,20 +32,32 @@ jobs:
             -p:EnableCompressionInSingleFile=true `
             -o ./publish
 
-      - name: Rename release artifact
+      - name: Build Windows Setup Installer (Inno Setup)
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          if ([string]::IsNullOrWhiteSpace($tag) -or $tag -eq "main") { $tag = "v0.2.0" }
-          Copy-Item "./publish/DynamicIsland.exe" "./publish/DynamicIsland-$tag-win-x64.exe"
+          if ([string]::IsNullOrWhiteSpace($tag) -or $tag -eq "main") { $tag = "v0.3.0" }
+          $ver = $tag.TrimStart("v", "V")
+
+          Copy-Item "./publish/DynamicIsland.exe" "./publish/DynamicIsland-Portable-$tag-win-x64.exe"
+
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "/DMyAppVersion=$ver" "installer\DynamicIsland.iss"
+          Get-ChildItem "./dist-installer"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "Windows Dynamic Island ${{ github.ref_name }} (C# WPF 原生版)"
+          name: "Windows Dynamic Island ${{ github.ref_name }}"
           body: |
-            ## Windows 灵动岛 C# WPF 原生版
-            - 基于 **.NET 8 WPF** 原生透明窗口重写，胶囊外部像素级自动穿透，内部点击、悬停、滑块拖动与文件拖放 100% 瞬间响应。
-            - **无需安装 .NET 运行时**，下载下方独立单文件 `.exe` 双击即可直接运行！
+            ## 更新亮点
+            - **标准 Windows 安装向导**：提供 `DynamicIsland-Setup-*.exe` 安装包（支持自定义安装路径、桌面快捷方式、可选开机自启与标准卸载），同时提供免安装便携版。
+            - **汽水音乐 / 播放器进度实时同步**：采用 SMTC 快照时间锚点插值算法，精准实时推进播放进度，并支持点击进度条跳转。
+            - **全局复制记录 & 成功回馈**：原生监听系统剪贴板，`Ctrl+C` 复制时灵动岛立刻弹出绿色「✓ 已复制」回馈胶囊，展开「📋 剪贴板」可随时点击复用历史记录。
+            - **右键检查更新**：在灵动岛或系统托盘右键点击「检查更新...」即可检测 GitHub 最新版本并一键下载安装包。
           files: |
-            ./publish/DynamicIsland-*-win-x64.exe
+            ./dist-installer/DynamicIsland-Setup-*.exe
+            ./publish/DynamicIsland-Portable-*-win-x64.exe

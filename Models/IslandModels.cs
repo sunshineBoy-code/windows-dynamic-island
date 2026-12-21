@@ -37,3 +37,12 @@ public sealed class ShelfItem
     public SolidColorBrush BadgeBackground { get; init; } = new(Color.FromArgb(60, 16, 185, 129));
     public SolidColorBrush BadgeForeground { get; init; } = new(Color.FromRgb(110, 231, 183));
 }
+
+public sealed class ClipboardEntry
+{
+    public string Id { get; init; } = Guid.NewGuid().ToString("N");
+    public string Content { get; init; } = string.Empty;
+    public string Preview { get; init; } = string.Empty;
+    public string TimeLabel { get; init; } = string.Empty;
+    public string KindBadge { get; init; } = "文本";
+}
