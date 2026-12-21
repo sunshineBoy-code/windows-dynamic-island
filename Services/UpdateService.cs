@@ -27,7 +27,7 @@ public static class UpdateService
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("WindowsDynamicIsland/0.5.0");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Pillux/1.0.0");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return client;
     }

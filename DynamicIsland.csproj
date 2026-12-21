@@ -8,11 +8,11 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
-    <AssemblyName>DynamicIsland</AssemblyName>
+    <AssemblyName>Pillux</AssemblyName>
     <RootNamespace>DynamicIsland</RootNamespace>
-    <Version>0.6.0</Version>
-    <Authors>DynamicIsland</Authors>
-    <Product>Windows Dynamic Island</Product>
+    <Version>1.0.0</Version>
+    <Authors>Pillux</Authors>
+    <Product>Pillux</Product>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

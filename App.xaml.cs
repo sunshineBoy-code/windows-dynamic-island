@@ -5,7 +5,7 @@ namespace DynamicIsland;
 
 public partial class App : System.Windows.Application
 {
-    public const string SingleInstanceMutexName = "Global\\WindowsDynamicIsland_SingleInstance_Mutex";
+    public const string SingleInstanceMutexName = "Global\\Pillux_SingleInstance_Mutex";
     private Mutex? _instanceMutex;
 
     protected override void OnStartup(StartupEventArgs e)

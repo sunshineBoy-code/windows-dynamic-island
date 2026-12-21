@@ -38,21 +38,29 @@ public sealed class AppSettings
 public static class SettingsService
 {
     private const string RunRegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string RunValueName = "WindowsDynamicIsland";
+    private const string RunValueName = "Pillux";
 
     private static readonly string ConfigDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "WindowsDynamicIsland");
+        "Pillux");
+
+    private static readonly string LegacyConfigFile = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "WindowsDynamicIsland",
+        "settings.json");
 
     private static readonly string ConfigFile = Path.Combine(ConfigDir, "settings.json");
+
+    public static string DataDirectory => ConfigDir;
 
     public static AppSettings Load()
     {
         try
         {
-            if (File.Exists(ConfigFile))
+            var sourceFile = File.Exists(ConfigFile) ? ConfigFile : (File.Exists(LegacyConfigFile) ? LegacyConfigFile : null);
+            if (sourceFile != null)
             {
-                var json = File.ReadAllText(ConfigFile);
+                var json = File.ReadAllText(sourceFile);
                 var loaded = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
                 Normalize(loaded);
                 return loaded;

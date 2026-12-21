@@ -1,9 +1,9 @@
 <Window x:Class="DynamicIsland.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Windows 灵动岛 - 设置"
-        Width="490"
-        Height="610"
+        Title="Pillux - 设置"
+        Width="740"
+        Height="530"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         AllowsTransparency="True"
@@ -12,14 +12,14 @@
         KeyDown="Window_KeyDown">
 
     <Window.Resources>
-        <!-- iOS / Apple 风格 ToggleSwitch -->
-        <Style x:Key="ModernSwitch" TargetType="CheckBox">
+        <!-- 青紫渐变 ToggleSwitch -->
+        <Style x:Key="PilluxSwitch" TargetType="CheckBox">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
-                        <Border x:Name="Track" Width="40" Height="22" CornerRadius="11" Background="#2BFFFFFF" BorderThickness="1" BorderBrush="#1FFFFFFF">
+                        <Border x:Name="Track" Width="40" Height="22" CornerRadius="11" Background="#26FFFFFF" BorderThickness="1" BorderBrush="#1CFFFFFF">
                             <Ellipse x:Name="Thumb" Width="16" Height="16" Fill="White" HorizontalAlignment="Left" Margin="2,0,0,0">
                                 <Ellipse.Effect>
                                     <DropShadowEffect Color="Black" BlurRadius="4" ShadowDepth="1" Opacity="0.35"/>
@@ -28,8 +28,15 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Track" Property="Background" Value="#FF6366F1"/>
-                                <Setter TargetName="Track" Property="BorderBrush" Value="#FF818CF8"/>
+                                <Setter TargetName="Track" Property="Background">
+                                    <Setter.Value>
+                                        <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                            <GradientStop Color="#38BDF8" Offset="0"/>
+                                            <GradientStop Color="#8B5CF6" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Setter.Value>
+                                </Setter>
+                                <Setter TargetName="Track" Property="BorderBrush" Value="#55FFFFFF"/>
                                 <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
                                 <Setter TargetName="Thumb" Property="Margin" Value="0,0,2,0"/>
                             </Trigger>
@@ -39,39 +46,78 @@
             </Setter>
         </Style>
 
-        <!-- 卡片容器样式 -->
-        <Style x:Key="SectionCard" TargetType="Border">
-            <Setter Property="Background" Value="#0EFFFFFF"/>
-            <Setter Property="BorderBrush" Value="#14FFFFFF"/>
+        <!-- 侧边栏导航按钮 -->
+        <Style x:Key="NavItemButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#99FFFFFF"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="12,9"/>
+            <Setter Property="Margin" Value="0,2"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="14"/>
-            <Setter Property="Padding" Value="14,10"/>
-            <Setter Property="Margin" Value="0,0,0,12"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#14FFFFFF"/>
+                                <Setter Property="Foreground" Value="#F0FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
-        <Style x:Key="SectionTitle" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#80FFFFFF"/>
-            <Setter Property="FontSize" Value="11"/>
+        <!-- Bento 玻璃卡片 -->
+        <Style x:Key="BentoCard" TargetType="Border">
+            <Setter Property="Background" Value="#0DFFFFFF"/>
+            <Setter Property="BorderBrush" Value="#16FFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="14,12"/>
+        </Style>
+
+        <Style x:Key="CardHeading" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#EBFFFFFF"/>
+            <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Margin" Value="4,0,0,6"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
         </Style>
 
         <Style x:Key="RowLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#F0FFFFFF"/>
-            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Foreground" Value="#D9FFFFFF"/>
+            <Setter Property="FontSize" Value="11.5"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
-        <Style x:Key="RowSubLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#66FFFFFF"/>
-            <Setter Property="FontSize" Value="10.5"/>
-            <Setter Property="Margin" Value="0,1,0,0"/>
+        <Style x:Key="ValuePill" TargetType="Border">
+            <Setter Property="Background" Value="#14FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#1AFFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Padding" Value="7,2"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
-        <Style x:Key="DarkComboBox" TargetType="ComboBox">
+        <Style x:Key="KeyCap" TargetType="Border">
+            <Setter Property="Background" Value="#1AFFFFFF"/>
+            <Setter Property="BorderBrush" Value="#2BFFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="9,3"/>
+            <Setter Property="MinWidth" Value="30"/>
+        </Style>
+
+        <Style x:Key="CleanComboBox" TargetType="ComboBox">
             <Setter Property="Height" Value="28"/>
-            <Setter Property="MinWidth" Value="155"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="11.5"/>
             <Setter Property="Foreground" Value="#FF111827"/>
             <Setter Property="Background" Value="#FFE5E7EB"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -79,179 +125,332 @@
         </Style>
     </Window.Resources>
 
-    <Border Margin="14" CornerRadius="20" BorderThickness="1" BorderBrush="#26FFFFFF">
+    <!-- 外层发光圆角窗体 -->
+    <Border Margin="14" CornerRadius="20" BorderThickness="1">
+        <Border.BorderBrush>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#4438BDF8" Offset="0"/>
+                <GradientStop Color="#22FFFFFF" Offset="0.5"/>
+                <GradientStop Color="#44A855F7" Offset="1"/>
+            </LinearGradientBrush>
+        </Border.BorderBrush>
         <Border.Background>
-            <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                <GradientStop Color="#FA141720" Offset="0"/>
-                <GradientStop Color="#FC0A0C10" Offset="1"/>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#FA11141C" Offset="0"/>
+                <GradientStop Color="#FC090B10" Offset="1"/>
             </LinearGradientBrush>
         </Border.Background>
         <Border.Effect>
-            <DropShadowEffect Color="Black" BlurRadius="24" ShadowDepth="8" Opacity="0.7"/>
+            <DropShadowEffect Color="Black" BlurRadius="26" ShadowDepth="8" Opacity="0.72"/>
         </Border.Effect>
 
         <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="184"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-            <!-- 标题栏（支持拖动） -->
-            <Border Background="Transparent" Padding="18,14,14,12" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+            <!-- 左侧导航栏 -->
+            <Border Background="#0AFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="0,0,1,0" CornerRadius="20,0,0,20" Padding="14,16,14,14" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                 <Grid>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="26" Height="26" CornerRadius="8" Background="#246366F1" Margin="0,0,10,0">
-                            <TextBlock Text="⚙" Foreground="#A5B4FC" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Pillux 品牌 Logo 头部 -->
+                    <StackPanel Orientation="Horizontal" Margin="4,2,0,20" VerticalAlignment="Center">
+                        <Border Width="34" Height="34" CornerRadius="10" Margin="0,0,10,0">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#38BDF8" Offset="0"/>
+                                    <GradientStop Color="#A855F7" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Border Width="22" Height="11" CornerRadius="5.5" Background="#FF07090D" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <StackPanel>
-                            <TextBlock Text="Windows 灵动岛设置" Foreground="White" FontSize="14.5" FontWeight="SemiBold"/>
-                            <TextBlock x:Name="VersionSubtitle" Text="v0.6.0 · 修改后实时生效" Foreground="#73FFFFFF" FontSize="10.5"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Pillux" Foreground="White" FontSize="15" FontWeight="Bold"/>
+                            <Border Background="#18FFFFFF" CornerRadius="6" Padding="6,1" HorizontalAlignment="Left" Margin="0,2,0,0">
+                                <TextBlock x:Name="VersionBadgeText" Text="v1.0.0" Foreground="#A5B4FC" FontSize="9.5" FontWeight="SemiBold"/>
+                            </Border>
                         </StackPanel>
                     </StackPanel>
 
-                    <Button Content="✕" Width="26" Height="26" HorizontalAlignment="Right" VerticalAlignment="Center"
-                            Background="#14FFFFFF" Foreground="#CCFFFFFF" FontSize="11"
-                            Style="{StaticResource IconCircleButton}" Click="CloseBtn_Click" ToolTip="关闭 (Esc)"/>
-                </Grid>
-            </Border>
-
-            <!-- 内容滚动区 -->
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="18,2,18,6">
-                <StackPanel>
-                    <!-- 分组 1：外观与收纳 -->
-                    <TextBlock Text="外观与顶部收纳" Style="{StaticResource SectionTitle}"/>
-                    <Border Style="{StaticResource SectionCard}">
-                        <StackPanel>
-                            <Grid Margin="0,2,0,10">
-                                <StackPanel>
-                                    <TextBlock Text="空闲自动收纳为顶部细条" Style="{StaticResource RowLabel}"/>
-                                    <TextBlock Text="不用时贴顶收缩为极细黑条，避免遮挡浏览器标签栏" Style="{StaticResource RowSubLabel}"/>
-                                </StackPanel>
-                                <CheckBox x:Name="AutoDockCheck" HorizontalAlignment="Right" Style="{StaticResource ModernSwitch}" Checked="SettingControl_Changed" Unchecked="SettingControl_Changed"/>
-                            </Grid>
-
-                            <Grid Margin="0,4,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="120"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="48"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="顶部细条宽度" Style="{StaticResource RowLabel}"/>
-                                <Slider x:Name="DockedWidthSlider" Grid.Column="1" Minimum="80" Maximum="240" TickFrequency="4" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="Slider_ValueChanged"/>
-                                <TextBlock x:Name="DockedWidthValue" Grid.Column="2" Text="132 px" Foreground="#99FFFFFF" FontSize="11" TextAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-
-                            <Grid Margin="0,2,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="120"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="48"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="顶部细条高度" Style="{StaticResource RowLabel}"/>
-                                <Slider x:Name="DockedHeightSlider" Grid.Column="1" Minimum="4" Maximum="14" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="Slider_ValueChanged"/>
-                                <TextBlock x:Name="DockedHeightValue" Grid.Column="2" Text="7 px" Foreground="#99FFFFFF" FontSize="11" TextAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-
-                            <Grid Margin="0,2,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="120"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="48"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="悬停展开延迟" Style="{StaticResource RowLabel}"/>
-                                <Slider x:Name="HoverDelaySlider" Grid.Column="1" Minimum="50" Maximum="400" TickFrequency="10" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="Slider_ValueChanged"/>
-                                <TextBlock x:Name="HoverDelayValue" Grid.Column="2" Text="120 ms" Foreground="#99FFFFFF" FontSize="11" TextAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-
-                            <Grid Margin="0,2,0,2">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="120"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="48"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="移开收起延迟" Style="{StaticResource RowLabel}"/>
-                                <Slider x:Name="LeaveDelaySlider" Grid.Column="1" Minimum="250" Maximum="1200" TickFrequency="50" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="Slider_ValueChanged"/>
-                                <TextBlock x:Name="LeaveDelayValue" Grid.Column="2" Text="500 ms" Foreground="#99FFFFFF" FontSize="11" TextAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- 分组 2：显示、快捷键与启动 -->
-                    <TextBlock Text="显示、快捷键与系统" Style="{StaticResource SectionTitle}"/>
-                    <Border Style="{StaticResource SectionCard}">
-                        <StackPanel>
-                            <Grid Margin="0,2,0,10">
-                                <TextBlock Text="显示屏幕" Style="{StaticResource RowLabel}"/>
-                                <ComboBox x:Name="MonitorCombo" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}" SelectionChanged="Combo_SelectionChanged"/>
-                            </Grid>
-
-                            <Grid Margin="0,2,0,10">
-                                <StackPanel>
-                                    <TextBlock Text="全局呼出快捷键" Style="{StaticResource RowLabel}"/>
-                                    <TextBlock Text="在任意应用内一键展开 / 收起灵动岛" Style="{StaticResource RowSubLabel}"/>
-                                </StackPanel>
-                                <ComboBox x:Name="HotKeyCombo" HorizontalAlignment="Right" Style="{StaticResource DarkComboBox}" SelectionChanged="Combo_SelectionChanged"/>
-                            </Grid>
-
-                            <Grid Margin="0,2,0,10">
-                                <TextBlock Text="开机自动启动" Style="{StaticResource RowLabel}"/>
-                                <CheckBox x:Name="AutoStartCheck" HorizontalAlignment="Right" Style="{StaticResource ModernSwitch}" Checked="AutoStartCheck_Changed" Unchecked="AutoStartCheck_Changed"/>
-                            </Grid>
-
-                            <Grid Margin="0,2,0,2">
-                                <StackPanel>
-                                    <TextBlock Text="全屏游戏 / 视频时自动隐藏" Style="{StaticResource RowLabel}"/>
-                                    <TextBlock Text="进入独占全屏时自动隐藏，退出后恢复" Style="{StaticResource RowSubLabel}"/>
-                                </StackPanel>
-                                <CheckBox x:Name="HideFullscreenCheck" HorizontalAlignment="Right" Style="{StaticResource ModernSwitch}" Checked="SettingControl_Changed" Unchecked="SettingControl_Changed"/>
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- 分组 3：通知与 HUD 提示 -->
-                    <TextBlock Text="弹窗与 HUD 提示" Style="{StaticResource SectionTitle}"/>
-                    <Border Style="{StaticResource SectionCard}">
-                        <StackPanel>
-                            <Grid Margin="0,2,0,10">
-                                <StackPanel>
-                                    <TextBlock Text="复制成功提示（✓ 已复制）" Style="{StaticResource RowLabel}"/>
-                                    <TextBlock Text="仅显示已复制状态，不暴露剪贴板隐私内容" Style="{StaticResource RowSubLabel}"/>
-                                </StackPanel>
-                                <CheckBox x:Name="ShowCopyToastCheck" HorizontalAlignment="Right" Style="{StaticResource ModernSwitch}" Checked="SettingControl_Changed" Unchecked="SettingControl_Changed"/>
-                            </Grid>
-
-                            <Grid Margin="0,2,0,10">
-                                <StackPanel>
-                                    <TextBlock Text="音量 / 亮度 / 充电状态 HUD" Style="{StaticResource RowLabel}"/>
-                                    <TextBlock Text="调节音量、屏幕亮度或插拔电源时弹出进度条" Style="{StaticResource RowSubLabel}"/>
-                                </StackPanel>
-                                <CheckBox x:Name="ShowSystemHudCheck" HorizontalAlignment="Right" Style="{StaticResource ModernSwitch}" Checked="SettingControl_Changed" Unchecked="SettingControl_Changed"/>
-                            </Grid>
-
-                            <Grid Margin="0,2,0,2">
-                                <StackPanel>
-                                    <TextBlock Text="蓝牙耳机 / 音频设备切换弹窗" Style="{StaticResource RowLabel}"/>
-                                    <TextBlock Text="连接蓝牙耳机或切换输出设备时弹出已连接提示" Style="{StaticResource RowSubLabel}"/>
-                                </StackPanel>
-                                <CheckBox x:Name="ShowAudioDeviceCheck" HorizontalAlignment="Right" Style="{StaticResource ModernSwitch}" Checked="SettingControl_Changed" Unchecked="SettingControl_Changed"/>
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </ScrollViewer>
-
-            <!-- 底部操作栏 -->
-            <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="#14FFFFFF" Padding="18,12">
-                <Grid>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Content="检查更新" Padding="12,6" Background="#1AFFFFFF" Foreground="White" Style="{StaticResource PillTabButton}" Click="CheckUpdateBtn_Click"/>
-                        <Button Content="恢复默认" Margin="8,0,0,0" Padding="12,6" Background="#12FFFFFF" Foreground="#CCFFFFFF" Style="{StaticResource PillTabButton}" Click="ResetBtn_Click"/>
+                    <!-- 5 项导航 -->
+                    <StackPanel Grid.Row="1">
+                        <Button x:Name="NavAppearanceBtn" Content="🎨  外观与预览" Style="{StaticResource NavItemButton}" Click="NavBtn_Click" Tag="appearance"/>
+                        <Button x:Name="NavDisplayBtn" Content="🖥  屏幕与快捷键" Style="{StaticResource NavItemButton}" Click="NavBtn_Click" Tag="display"/>
+                        <Button x:Name="NavAlertsBtn" Content="🔔  通知与 HUD" Style="{StaticResource NavItemButton}" Click="NavBtn_Click" Tag="alerts"/>
+                        <Button x:Name="NavSystemBtn" Content="📋  剪贴板与系统" Style="{StaticResource NavItemButton}" Click="NavBtn_Click" Tag="system"/>
+                        <Button x:Name="NavAboutBtn" Content="ℹ   关于与更新" Style="{StaticResource NavItemButton}" Click="NavBtn_Click" Tag="about"/>
                     </StackPanel>
 
-                    <Button Content="完成" HorizontalAlignment="Right" Padding="18,6" Background="#FF6366F1" Foreground="White" Style="{StaticResource PillTabButton}" Click="CloseBtn_Click"/>
+                    <TextBlock Grid.Row="2" Text="修改均实时生效" Foreground="#4DFFFFFF" FontSize="10" HorizontalAlignment="Center" Margin="0,8,0,0"/>
                 </Grid>
             </Border>
+
+            <!-- 右侧内容区 -->
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- 右侧顶部栏（可拖动 + 关闭按钮） -->
+                <Border Background="Transparent" Padding="20,14,16,10" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                    <Grid>
+                        <TextBlock x:Name="PageTitleText" Text="外观与预览" Foreground="White" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <Button Content="✕" Width="26" Height="26" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                Background="#14FFFFFF" Foreground="#CCFFFFFF" FontSize="11"
+                                Style="{StaticResource IconCircleButton}" Click="CloseBtn_Click" ToolTip="关闭 (Esc)"/>
+                    </Grid>
+                </Border>
+
+                <!-- 右侧分页容器 -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="20,2,20,8">
+                    <Grid>
+                        <!-- 页面 1：外观与预览（1:1 Bento 设计） -->
+                        <StackPanel x:Name="PageAppearance" Visibility="Visible">
+                            <!-- 顶部实时模拟显示器预览框 -->
+                            <Border Style="{StaticResource BentoCard}" Margin="0,0,0,12" Padding="14,10,14,0">
+                                <Grid Height="96" ClipToBounds="True">
+                                    <Border Background="#16FFFFFF" CornerRadius="7" Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                        <TextBlock Text="Live Preview · 顶部自动收纳细条" Foreground="#99FFFFFF" FontSize="10"/>
+                                    </Border>
+
+                                    <!-- 模拟显示器外框 -->
+                                    <Border Margin="28,28,28,-16" CornerRadius="14,14,0,0" BorderThickness="2,2,2,0" BorderBrush="#2EFFFFFF">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                                <GradientStop Color="#FF131A2B" Offset="0"/>
+                                                <GradientStop Color="#FF080B12" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                        <!-- 实时随滑块变化的 Pillux 黑条预览 -->
+                                        <Border x:Name="PreviewDockedBar"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Top"
+                                                Width="132"
+                                                Height="7"
+                                                CornerRadius="0,0,7,7"
+                                                Background="#FF040507"
+                                                BorderThickness="1,0,1,1">
+                                            <Border.BorderBrush>
+                                                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                                    <GradientStop Color="#AA38BDF8" Offset="0"/>
+                                                    <GradientStop Color="#AAA855F7" Offset="1"/>
+                                                </LinearGradientBrush>
+                                            </Border.BorderBrush>
+                                            <Border Height="2" Width="46" CornerRadius="1" VerticalAlignment="Bottom" Margin="0,0,0,1.5">
+                                                <Border.Background>
+                                                    <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                                        <GradientStop Color="#38BDF8" Offset="0"/>
+                                                        <GradientStop Color="#A855F7" Offset="1"/>
+                                                    </LinearGradientBrush>
+                                                </Border.Background>
+                                            </Border>
+                                        </Border>
+                                    </Border>
+                                </Grid>
+                            </Border>
+
+                            <!-- 双列 Bento 卡片 -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.12*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="1*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- 左卡：细条尺寸与灵敏度 -->
+                                <Border Grid.Column="0" Style="{StaticResource BentoCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="细条尺寸与灵敏度" Style="{StaticResource CardHeading}"/>
+
+                                        <Grid Margin="0,0,0,10">
+                                            <TextBlock Text="空闲自动收纳为顶部细条" Style="{StaticResource RowLabel}"/>
+                                            <CheckBox x:Name="AutoDockCheck" HorizontalAlignment="Right" Style="{StaticResource PilluxSwitch}" Checked="SettingControl_Changed" Unchecked="SettingControl_Changed"/>
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,4">
+                                            <TextBlock Text="细条宽度" Style="{StaticResource RowLabel}"/>
+                                            <Border HorizontalAlignment="Right" Style="{StaticResource ValuePill}">
+                                                <TextBlock x:Name="DockedWidthValue" Text="132 px" Foreground="#B3FFFFFF" FontSize="10"/>
+                                            </Border>
+                                        </Grid>
+                                        <Slider x:Name="DockedWidthSlider" Minimum="80" Maximum="240" TickFrequency="4" IsSnapToTickEnabled="True" Margin="0,0,0,8" ValueChanged="Slider_ValueChanged"/>
+
+                                        <Grid Margin="0,0,0,4">
+                                            <TextBlock Text="细条高度" Style="{StaticResource RowLabel}"/>
+                                            <Border HorizontalAlignment="Right" Style="{StaticResource ValuePill}">
+                                                <TextBlock x:Name="DockedHeightValue" Text="7 px" Foreground="#B3FFFFFF" FontSize="10"/>
+                                            </Border>
+                                        </Grid>
+                                        <Slider x:Name="DockedHeightSlider" Minimum="4" Maximum="14" TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,0,0,8" ValueChanged="Slider_ValueChanged"/>
+
+                                        <Grid Margin="0,0,0,4">
+                                            <TextBlock Text="悬停展开延迟" Style="{StaticResource RowLabel}"/>
+                                            <Border HorizontalAlignment="Right" Style="{StaticResource ValuePill}">
+                                                <TextBlock x:Name="HoverDelayValue" Text="120 ms" Foreground="#B3FFFFFF" FontSize="10"/>
+                                            </Border>
+                                        </Grid>
+                                        <Slider x:Name="HoverDelaySlider" Minimum="50" Maximum="400" TickFrequency="10" IsSnapToTickEnabled="True" ValueChanged="Slider_ValueChanged"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 右列两张 Bento 卡 -->
+                                <StackPanel Grid.Column="2">
+                                    <!-- 右上卡：快捷键与屏幕 -->
+                                    <Border Style="{StaticResource BentoCard}" Margin="0,0,0,12">
+                                        <StackPanel>
+                                            <TextBlock Text="全局快捷键与屏幕" Style="{StaticResource CardHeading}"/>
+                                            <Grid Margin="0,0,0,10">
+                                                <TextBlock Text="呼出热键" Style="{StaticResource RowLabel}"/>
+                                                <StackPanel x:Name="KeyCapPanel" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                    <Border Style="{StaticResource KeyCap}">
+                                                        <TextBlock x:Name="KeyCapModText" Text="Alt" Foreground="White" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                                    </Border>
+                                                    <TextBlock x:Name="KeyCapPlusText" Text="+" Foreground="#66FFFFFF" FontSize="11" Margin="5,0" VerticalAlignment="Center"/>
+                                                    <Border x:Name="KeyCapMainBorder" Style="{StaticResource KeyCap}">
+                                                        <TextBlock x:Name="KeyCapMainText" Text="I" Foreground="White" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                                    </Border>
+                                                </StackPanel>
+                                            </Grid>
+                                            <ComboBox x:Name="MonitorCombo" Style="{StaticResource CleanComboBox}" SelectionChanged="Combo_SelectionChanged"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 右下卡：智能反馈开关 -->
+                                    <Border Style="{StaticResource BentoCard}">
+                                        <StackPanel>
+                                            <TextBlock Text="智能反馈" Style="{StaticResource CardHeading}"/>
+                                            <Grid Margin="0,0,0,8">
+                                                <TextBlock Text="极简「✓ 已复制」提示" Style="{StaticResource RowLabel}"/>
+                                                <CheckBox x:Name="ShowCopyToastCheck" HorizontalAlignment="Right" Style="{StaticResource PilluxSwitch}" Checked="SettingControl_Changed" Unchecked="SettingControl_Changed"/>
+                                            </Grid>
+                                            <Grid Margin="0,0,0,8">
+                                                <TextBlock Text="音量 / 亮度 / 充电 HUD" Style="{StaticResource RowLabel}"/>
+                                                <CheckBox x:Name="ShowSystemHudCheck" HorizontalAlignment="Right" Style="{StaticResource PilluxSwitch}" Checked="SettingControl_Changed" Unchecked="SettingControl_Changed"/>
+                                            </Grid>
+                                            <Grid>
+                                                <TextBlock Text="全屏应用自动隐藏" Style="{StaticResource RowLabel}"/>
+                                                <CheckBox x:Name="HideFullscreenCheck" HorizontalAlignment="Right" Style="{StaticResource PilluxSwitch}" Checked="SettingControl_Changed" Unchecked="SettingControl_Changed"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+
+                        <!-- 页面 2：屏幕与快捷键 -->
+                        <StackPanel x:Name="PageDisplay" Visibility="Collapsed">
+                            <Border Style="{StaticResource BentoCard}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="呼出快捷键设置" Style="{StaticResource CardHeading}"/>
+                                    <Grid Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <TextBlock Text="选择全局唤醒组合键" Style="{StaticResource RowLabel}"/>
+                                            <TextBlock Text="在任意软件内一键展开或收起 Pillux 面板" Foreground="#66FFFFFF" FontSize="10.5" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                        <ComboBox x:Name="HotKeyCombo" Width="170" HorizontalAlignment="Right" Style="{StaticResource CleanComboBox}" SelectionChanged="Combo_SelectionChanged"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource BentoCard}">
+                                <StackPanel>
+                                    <TextBlock Text="收起灵敏度微调" Style="{StaticResource CardHeading}"/>
+                                    <Grid Margin="0,0,0,6">
+                                        <TextBlock Text="鼠标移开后自动收起延迟" Style="{StaticResource RowLabel}"/>
+                                        <Border HorizontalAlignment="Right" Style="{StaticResource ValuePill}">
+                                            <TextBlock x:Name="LeaveDelayValue" Text="500 ms" Foreground="#B3FFFFFF" FontSize="10"/>
+                                        </Border>
+                                    </Grid>
+                                    <Slider x:Name="LeaveDelaySlider" Minimum="250" Maximum="1200" TickFrequency="50" IsSnapToTickEnabled="True" ValueChanged="Slider_ValueChanged"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- 页面 3：通知与 HUD -->
+                        <StackPanel x:Name="PageAlerts" Visibility="Collapsed">
+                            <Border Style="{StaticResource BentoCard}">
+                                <StackPanel>
+                                    <TextBlock Text="硬件与系统弹窗偏好" Style="{StaticResource CardHeading}"/>
+                                    <Grid Margin="0,0,0,12">
+                                        <StackPanel>
+                                            <TextBlock Text="蓝牙耳机 / 音频设备切换弹窗" Style="{StaticResource RowLabel}"/>
+                                            <TextBlock Text="连接 AirPods、蓝牙耳机或切换默认音频输出时弹出已连接提示" Foreground="#66FFFFFF" FontSize="10.5" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                        <CheckBox x:Name="ShowAudioDeviceCheck" HorizontalAlignment="Right" Style="{StaticResource PilluxSwitch}" Checked="SettingControl_Changed" Unchecked="SettingControl_Changed"/>
+                                    </Grid>
+                                    <TextBlock Text="提示：其余复制提示与音量/亮度 HUD 开关可在「外观与预览」页一键切换。" Foreground="#59FFFFFF" FontSize="10.5"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- 页面 4：剪贴板与系统 -->
+                        <StackPanel x:Name="PageSystem" Visibility="Collapsed">
+                            <Border Style="{StaticResource BentoCard}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="启动与系统集成" Style="{StaticResource CardHeading}"/>
+                                    <Grid>
+                                        <StackPanel>
+                                            <TextBlock Text="开机自动启动 Pillux" Style="{StaticResource RowLabel}"/>
+                                            <TextBlock Text="登录 Windows 桌面后自动静默运行并收纳于屏幕顶部" Foreground="#66FFFFFF" FontSize="10.5" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                        <CheckBox x:Name="AutoStartCheck" HorizontalAlignment="Right" Style="{StaticResource PilluxSwitch}" Checked="AutoStartCheck_Changed" Unchecked="AutoStartCheck_Changed"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource BentoCard}">
+                                <StackPanel>
+                                    <TextBlock Text="本地数据存储" Style="{StaticResource CardHeading}"/>
+                                    <TextBlock Text="剪贴板历史、置顶条目、图片缓存与个人偏好均仅保存在本地电脑，不上传云端。" Foreground="#8CFFFFFF" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                    <Button Content="打开本地数据文件夹" HorizontalAlignment="Left" Padding="12,6" Background="#1AFFFFFF" Foreground="White" Style="{StaticResource PillTabButton}" Click="OpenDataFolderBtn_Click"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- 页面 5：关于与更新 -->
+                        <StackPanel x:Name="PageAbout" Visibility="Collapsed">
+                            <Border Style="{StaticResource BentoCard}">
+                                <StackPanel>
+                                    <TextBlock Text="关于 Pillux" Style="{StaticResource CardHeading}"/>
+                                    <TextBlock x:Name="AboutVersionText" Text="Pillux v1.0.0 · 原生 C# WPF (.NET 8) Windows 桌面光影胶囊" Foreground="#D9FFFFFF" FontSize="12" Margin="0,0,0,6"/>
+                                    <TextBlock Text="集成媒体进度联动、WASAPI 实时音频频谱、专辑封面取色、隐私剪贴板历史（支持图片原图还原与置顶）、文件拖入/拖出暂存区、专注番茄钟、实时网速监控与一键麦克风静音。" Foreground="#80FFFFFF" FontSize="11" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,12"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="访问 GitHub 仓库" Padding="12,6" Background="#1AFFFFFF" Foreground="White" Style="{StaticResource PillTabButton}" Click="OpenRepoBtn_Click"/>
+                                        <Button Content="检查新版本" Margin="8,0,0,0" Padding="12,6" Background="#286366F1" Foreground="#C7D2FE" Style="{StaticResource PillTabButton}" Click="CheckUpdateBtn_Click"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+
+                <!-- 右侧底部栏 -->
+                <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="#12FFFFFF" Padding="20,12">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="检查更新" Padding="12,6" Background="#16FFFFFF" Foreground="#E6FFFFFF" Style="{StaticResource PillTabButton}" Click="CheckUpdateBtn_Click"/>
+                            <Button Content="恢复默认" Margin="8,0,0,0" Padding="12,6" Background="#10FFFFFF" Foreground="#B3FFFFFF" Style="{StaticResource PillTabButton}" Click="ResetBtn_Click"/>
+                        </StackPanel>
+
+                        <Button Content="完成" HorizontalAlignment="Right" Padding="20,6" Foreground="White" Style="{StaticResource PillTabButton}" Click="CloseBtn_Click">
+                            <Button.Background>
+                                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                    <GradientStop Color="#4F46E5" Offset="0"/>
+                                    <GradientStop Color="#7C3AED" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Button.Background>
+                        </Button>
+                    </Grid>
+                </Border>
+            </Grid>
         </Grid>
     </Border>
 </Window>

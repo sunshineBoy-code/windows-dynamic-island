@@ -464,7 +464,7 @@ public partial class MainWindow : Window
 
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("检查更新...", null, (_, _) => Dispatcher.Invoke(() => _ = CheckUpdateAsync()));
-        menu.Items.Add("显示 / 隐藏灵动岛", null, (_, _) => Dispatcher.Invoke(() =>
+        menu.Items.Add("显示 / 隐藏 Pillux", null, (_, _) => Dispatcher.Invoke(() =>
         {
             if (IsVisible) Hide();
             else
@@ -500,7 +500,7 @@ public partial class MainWindow : Window
 
         _trayIcon = new Forms.NotifyIcon
         {
-            Text = $"Windows 灵动岛 v{UpdateService.GetCurrentVersionString()}",
+            Text = $"Pillux v{UpdateService.GetCurrentVersionString()}",
             Icon = icon ?? System.Drawing.SystemIcons.Application,
             ContextMenuStrip = menu,
             Visible = true
@@ -581,7 +581,7 @@ public partial class MainWindow : Window
         ShowToast("↑", "发现新版", $"v{result.LatestVersion}", isAccentBlue: true, durationSeconds: 2.5);
         var answer = MessageBox.Show(
             $"发现新版本 v{result.LatestVersion}（当前版本 v{result.CurrentVersion}）\n\n是否立即在应用内下载并启动更新安装？",
-            "Windows 灵动岛 - 发现更新",
+            "Pillux - 发现更新",
             MessageBoxButton.YesNo,
             MessageBoxImage.Information);
 
@@ -874,7 +874,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            IdleRightBadge.Text = "灵动岛";
+            IdleRightBadge.Text = "Pillux";
             IdleRightBadge.Foreground = new SolidColorBrush(Color.FromArgb(115, 255, 255, 255));
             AnimateIsland(166, 38, new CornerRadius(19), topMargin: 8, isDockedBar: false);
         }

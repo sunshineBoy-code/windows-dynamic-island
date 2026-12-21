@@ -1,4 +1,4 @@
-name: Release Windows Dynamic Island (WPF)
+name: Release Pillux (Windows WPF)
 
 on:
   push:
@@ -36,10 +36,10 @@ jobs:
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          if ([string]::IsNullOrWhiteSpace($tag) -or $tag -eq "main") { $tag = "v0.3.0" }
+          if ([string]::IsNullOrWhiteSpace($tag) -or $tag -eq "main") { $tag = "v1.0.0" }
           $ver = $tag.TrimStart("v", "V")
 
-          Copy-Item "./publish/DynamicIsland.exe" "./publish/DynamicIsland-Portable-$tag-win-x64.exe"
+          Copy-Item "./publish/Pillux.exe" "./publish/Pillux-Portable-$tag-win-x64.exe"
 
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) {
@@ -51,13 +51,18 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "Windows Dynamic Island ${{ github.ref_name }}"
+          name: "Pillux ${{ github.ref_name }}"
           body: |
-            ## v0.6.0 新增独立深色设置面板
-            - **深色可视化设置面板**：点击灵动岛右上角「⚙」按钮，或右键灵动岛/系统托盘选择「⚙ 设置...」即可打开，所有配置修改**实时生效**并持久化保存。
-            - **外观与手感微调**：自由调节顶部收纳黑条的宽度（80~240px）、高度（4~14px）、悬停展开延迟与移开收起延迟。
-            - **自定义全局快捷键**：支持切换 `Alt + I` / `Alt + Space` / `Ctrl + Alt + I` / `Ctrl + Shift + I` 或禁用。
-            - **精细化提示开关**：可独立开关复制成功提示、音量/亮度/充电 HUD、蓝牙耳机连接弹窗与全屏自动隐藏，并支持一键恢复默认。
+            ## Pillux ${{ github.ref_name }} 正式版发布
+            - **全新品牌与视觉语言**：正式更名为 **Pillux**（光影胶囊），配备全新青蓝→紫罗兰微光渐变胶囊图标与精致玻璃边框。
+            - **全新深色 Fluent 2 设置面板**：左侧导航 + 顶部模拟屏幕黑条实时预览（拖动宽度/高度滑块肉眼实时同步）+ 双列 Bento 玻璃卡片 + 实体键帽快捷键展示。
+            - **全能桌面顶部效率中心**：
+              - 空闲自动贴顶收纳为纤薄微光黑条，不遮挡浏览器标签页，一碰即出；
+              - 媒体联动（支持汽水音乐/网易云/浏览器进度实时插值与点击跳转、WASAPI 真实音频频谱、专辑封面主色调取色）；
+              - 隐私剪贴板历史（极简「✓ 已复制」回馈、图片原图还原、📌 置顶与本地持久化）；
+              - 文件暂存区（支持拖入暂存与直接拖出到微信/浏览器/桌面）；
+              - 专注番茄钟、实时网速/CPU/内存监控、会议一键麦克风静音、蓝牙音频设备切换提示、笔记本亮度/音量/电量 HUD；
+              - 多屏自动校准、全局快捷键呼出、应用内带进度条一键更新与纯中文安装向导。
           files: |
-            ./dist-installer/DynamicIsland-Setup-*.exe
-            ./publish/DynamicIsland-Portable-*-win-x64.exe
+            ./dist-installer/Pillux-Setup-*.exe
+            ./publish/Pillux-Portable-*-win-x64.exe

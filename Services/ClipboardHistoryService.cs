@@ -20,7 +20,12 @@ public static class ClipboardHistoryService
 
     private static readonly string BaseDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "WindowsDynamicIsland");
+        "Pillux");
+
+    private static readonly string LegacyHistoryFile = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "WindowsDynamicIsland",
+        "clipboard.json");
 
     private static readonly string HistoryFile = Path.Combine(BaseDir, "clipboard.json");
     private static readonly string ImageDir = Path.Combine(BaseDir, "clip_images");
@@ -30,8 +35,9 @@ public static class ClipboardHistoryService
         var result = new List<ClipboardEntry>();
         try
         {
-            if (!File.Exists(HistoryFile)) return result;
-            var json = File.ReadAllText(HistoryFile);
+            var sourceFile = File.Exists(HistoryFile) ? HistoryFile : (File.Exists(LegacyHistoryFile) ? LegacyHistoryFile : null);
+            if (sourceFile == null) return result;
+            var json = File.ReadAllText(sourceFile);
             var raw = JsonSerializer.Deserialize<List<StoredEntry>>(json);
             if (raw == null) return result;
 

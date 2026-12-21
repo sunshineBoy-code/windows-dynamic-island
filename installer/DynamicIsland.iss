@@ -1,22 +1,22 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "0.6.0"
+  #define MyAppVersion "1.0.0"
 #endif
 
 [Setup]
 AppId={{8E9D5C42-4B7A-4F62-9F22-5A6C1B2D7E31}
-AppName=Windows 灵动岛
+AppName=Pillux
 AppVersion={#MyAppVersion}
-AppPublisher=DynamicIsland
-AppMutex=Global\WindowsDynamicIsland_SingleInstance_Mutex
+AppPublisher=Pillux
+AppMutex=Global\Pillux_SingleInstance_Mutex
 CloseApplications=force
-CloseApplicationsFilter=DynamicIsland.exe
-DefaultDirName={autopf}\WindowsDynamicIsland
-DefaultGroupName=Windows 灵动岛
+CloseApplicationsFilter=Pillux.exe,DynamicIsland.exe
+DefaultDirName={autopf}\Pillux
+DefaultGroupName=Pillux
 AllowNoIcons=yes
 OutputDir=..\dist-installer
-OutputBaseFilename=DynamicIsland-Setup-v{#MyAppVersion}
+OutputBaseFilename=Pillux-Setup-v{#MyAppVersion}
 SetupIconFile=..\Assets\icon.ico
-UninstallDisplayIcon={app}\DynamicIsland.exe
+UninstallDisplayIcon={app}\Pillux.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -29,7 +29,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 Name: "chinesesimp"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-SetupAppTitle=安装 - Windows 灵动岛
+SetupAppTitle=安装 - Pillux
 SetupWindowTitle=安装 - %1
 ButtonBack=< 上一步(&B)
 ButtonNext=下一步(&N) >
@@ -41,7 +41,7 @@ ButtonYes=是(&Y)
 ButtonNo=否(&N)
 ButtonOK=确定
 WelcomeLabel1=欢迎使用 [name] 安装向导
-WelcomeLabel2=即将安装 [name/ver] 到您的电脑。%n%n建议您在继续之前关闭其他应用程序，若当前已运行旧版本灵动岛，安装程序将自动为您平滑关闭升级。
+WelcomeLabel2=即将安装 [name/ver] 到您的电脑。%n%nPillux 是一款原生 Windows 桌面光影胶囊效率工具。若当前已运行旧版本，安装程序将自动为您平滑关闭升级。
 ClickNext=点击“下一步”继续，或点击“取消”退出安装。
 WizardSelectDir=选择目标位置
 SelectDirDesc=您想将 [name] 安装在哪里？
@@ -64,18 +64,18 @@ ExitSetupMessage=安装尚未完成。如果现在退出，程序将不会被安
 
 [Tasks]
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加选项:"
-Name: "autostart"; Description: "开机自动启动 Windows 灵动岛"; GroupDescription: "附加选项:"
+Name: "autostart"; Description: "开机自动启动 Pillux"; GroupDescription: "附加选项:"
 
 [Files]
-Source: "..\publish\DynamicIsland.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\publish\Pillux.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Windows 灵动岛"; Filename: "{app}\DynamicIsland.exe"
-Name: "{group}\卸载 Windows 灵动岛"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Windows 灵动岛"; Filename: "{app}\DynamicIsland.exe"; Tasks: desktopicon
+Name: "{group}\Pillux"; Filename: "{app}\Pillux.exe"
+Name: "{group}\卸载 Pillux"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\Pillux"; Filename: "{app}\Pillux.exe"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "WindowsDynamicIsland"; ValueData: """{app}\DynamicIsland.exe"""; Flags: uninsdeletevalue; Tasks: autostart
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Pillux"; ValueData: """{app}\Pillux.exe"""; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
-Filename: "{app}\DynamicIsland.exe"; Description: "立即运行 Windows 灵动岛"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Pillux.exe"; Description: "立即运行 Pillux"; Flags: nowait postinstall skipifsilent

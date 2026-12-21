@@ -1,7 +1,12 @@
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using DynamicIsland.Services;
+using Brushes = System.Windows.Media.Brushes;
+using Color = System.Windows.Media.Color;
 using Forms = System.Windows.Forms;
 
 namespace DynamicIsland;
@@ -12,14 +17,15 @@ public partial class SettingsWindow : Window
     private readonly Action<AppSettings> _onApply;
     private readonly Action _onCheckUpdate;
     private bool _initializing = true;
+    private string _currentPage = "appearance";
 
-    private static readonly (string Key, string Label)[] HotKeyOptions =
+    private static readonly (string Key, string Label, string ModCap, string MainCap)[] HotKeyOptions =
     [
-        ("Alt+I", "Alt + I（默认）"),
-        ("Alt+Space", "Alt + Space"),
-        ("Ctrl+Alt+I", "Ctrl + Alt + I"),
-        ("Ctrl+Shift+I", "Ctrl + Shift + I"),
-        ("None", "禁用快捷键")
+        ("Alt+I", "Alt + I（默认）", "Alt", "I"),
+        ("Alt+Space", "Alt + Space", "Alt", "Space"),
+        ("Ctrl+Alt+I", "Ctrl + Alt + I", "Ctrl+Alt", "I"),
+        ("Ctrl+Shift+I", "Ctrl + Shift + I", "Ctrl+Shift", "I"),
+        ("None", "禁用快捷键", "已禁用", "")
     ];
 
     public SettingsWindow(AppSettings settings, Action<AppSettings> onApply, Action onCheckUpdate)
@@ -29,9 +35,13 @@ public partial class SettingsWindow : Window
         _onApply = onApply;
         _onCheckUpdate = onCheckUpdate;
 
-        VersionSubtitle.Text = $"v{UpdateService.GetCurrentVersionString()} · 所有修改实时生效";
+        var ver = UpdateService.GetCurrentVersionString();
+        VersionBadgeText.Text = $"v{ver}";
+        AboutVersionText.Text = $"Pillux v{ver} · 原生 C# WPF (.NET 8) Windows 桌面光影胶囊";
+
         PopulateCombos();
         LoadFromSettings();
+        SwitchPage("appearance");
         _initializing = false;
     }
 
@@ -42,11 +52,11 @@ public partial class SettingsWindow : Window
         for (int i = 0; i < screens.Length; i++)
         {
             var s = screens[i];
-            MonitorCombo.Items.Add($"屏幕 {i + 1} ({s.Bounds.Width}×{s.Bounds.Height}){(s.Primary ? " [主屏]" : "")}");
+            MonitorCombo.Items.Add($"屏幕 {i + 1} · {s.Bounds.Width}×{s.Bounds.Height}{(s.Primary ? " [主屏]" : "")}");
         }
 
         HotKeyCombo.Items.Clear();
-        foreach (var (_, label) in HotKeyOptions)
+        foreach (var (_, label, _, _) in HotKeyOptions)
         {
             HotKeyCombo.Items.Add(label);
         }
@@ -61,7 +71,7 @@ public partial class SettingsWindow : Window
         DockedHeightSlider.Value = _settings.DockedBarHeight;
         HoverDelaySlider.Value = _settings.HoverExpandDelayMs;
         LeaveDelaySlider.Value = _settings.LeaveCollapseDelayMs;
-        UpdateSliderLabels();
+        UpdatePreviewAndLabels();
 
         if (MonitorCombo.Items.Count > 0)
         {
@@ -70,6 +80,7 @@ public partial class SettingsWindow : Window
 
         var hkIdx = Array.FindIndex(HotKeyOptions, x => x.Key == _settings.HotKeyPreset);
         HotKeyCombo.SelectedIndex = hkIdx >= 0 ? hkIdx : 0;
+        UpdateKeyCaps();
 
         AutoStartCheck.IsChecked = SettingsService.IsAutoStartEnabled();
         HideFullscreenCheck.IsChecked = _settings.HideOnFullscreen;
@@ -80,12 +91,85 @@ public partial class SettingsWindow : Window
         _initializing = false;
     }
 
-    private void UpdateSliderLabels()
+    private void UpdatePreviewAndLabels()
     {
-        DockedWidthValue.Text = $"{(int)DockedWidthSlider.Value} px";
-        DockedHeightValue.Text = $"{(int)DockedHeightSlider.Value} px";
-        HoverDelayValue.Text = $"{(int)HoverDelaySlider.Value} ms";
-        LeaveDelayValue.Text = $"{(int)LeaveDelaySlider.Value} ms";
+        var w = (int)Math.Round(DockedWidthSlider.Value);
+        var h = (int)Math.Round(DockedHeightSlider.Value);
+        DockedWidthValue.Text = $"{w} px";
+        DockedHeightValue.Text = $"{h} px";
+        HoverDelayValue.Text = $"{(int)Math.Round(HoverDelaySlider.Value)} ms";
+        LeaveDelayValue.Text = $"{(int)Math.Round(LeaveDelaySlider.Value)} ms";
+
+        PreviewDockedBar.Width = w;
+        PreviewDockedBar.Height = h;
+        var r = Math.Min(h, 8);
+        PreviewDockedBar.CornerRadius = new CornerRadius(0, 0, r, r);
+    }
+
+    private void UpdateKeyCaps()
+    {
+        var idx = Math.Clamp(HotKeyCombo.SelectedIndex, 0, HotKeyOptions.Length - 1);
+        var (_, _, modCap, mainCap) = HotKeyOptions[idx];
+        KeyCapModText.Text = modCap;
+        if (string.IsNullOrEmpty(mainCap))
+        {
+            KeyCapPlusText.Visibility = Visibility.Collapsed;
+            KeyCapMainBorder.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            KeyCapPlusText.Visibility = Visibility.Visible;
+            KeyCapMainBorder.Visibility = Visibility.Visible;
+            KeyCapMainText.Text = mainCap;
+        }
+    }
+
+    private void SwitchPage(string page)
+    {
+        _currentPage = page;
+        PageAppearance.Visibility = page == "appearance" ? Visibility.Visible : Visibility.Collapsed;
+        PageDisplay.Visibility = page == "display" ? Visibility.Visible : Visibility.Collapsed;
+        PageAlerts.Visibility = page == "alerts" ? Visibility.Visible : Visibility.Collapsed;
+        PageSystem.Visibility = page == "system" ? Visibility.Visible : Visibility.Collapsed;
+        PageAbout.Visibility = page == "about" ? Visibility.Visible : Visibility.Collapsed;
+
+        PageTitleText.Text = page switch
+        {
+            "display" => "屏幕与快捷键",
+            "alerts" => "通知与 HUD",
+            "system" => "剪贴板与系统",
+            "about" => "关于与更新",
+            _ => "外观与预览"
+        };
+
+        var activeBg = new LinearGradientBrush(
+            Color.FromArgb(62, 56, 189, 248),
+            Color.FromArgb(62, 139, 92, 246),
+            0);
+        var activeBorder = new SolidColorBrush(Color.FromArgb(90, 165, 180, 252));
+        var idleFg = new SolidColorBrush(Color.FromArgb(153, 255, 255, 255));
+
+        void StyleNav(System.Windows.Controls.Button btn, string tag)
+        {
+            bool active = tag == page;
+            btn.Background = active ? activeBg : Brushes.Transparent;
+            btn.BorderBrush = active ? activeBorder : Brushes.Transparent;
+            btn.Foreground = active ? Brushes.White : idleFg;
+        }
+
+        StyleNav(NavAppearanceBtn, "appearance");
+        StyleNav(NavDisplayBtn, "display");
+        StyleNav(NavAlertsBtn, "alerts");
+        StyleNav(NavSystemBtn, "system");
+        StyleNav(NavAboutBtn, "about");
+    }
+
+    private void NavBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string tag })
+        {
+            SwitchPage(tag);
+        }
     }
 
     private void PushChanges()
@@ -101,6 +185,7 @@ public partial class SettingsWindow : Window
         if (HotKeyCombo.SelectedIndex >= 0 && HotKeyCombo.SelectedIndex < HotKeyOptions.Length)
         {
             _settings.HotKeyPreset = HotKeyOptions[HotKeyCombo.SelectedIndex].Key;
+            UpdateKeyCaps();
         }
         _settings.HideOnFullscreen = HideFullscreenCheck.IsChecked == true;
         _settings.ShowCopyToast = ShowCopyToastCheck.IsChecked == true;
@@ -116,7 +201,7 @@ public partial class SettingsWindow : Window
     private void Slider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (!IsLoaded) return;
-        UpdateSliderLabels();
+        UpdatePreviewAndLabels();
         PushChanges();
     }
 
@@ -149,10 +234,35 @@ public partial class SettingsWindow : Window
         _onApply(_settings);
     }
 
-    private void CheckUpdateBtn_Click(object sender, RoutedEventArgs e)
+    private void OpenDataFolderBtn_Click(object sender, RoutedEventArgs e)
     {
-        _onCheckUpdate();
+        try
+        {
+            Directory.CreateDirectory(SettingsService.DataDirectory);
+            Process.Start(new ProcessStartInfo(SettingsService.DataDirectory) { UseShellExecute = true });
+        }
+        catch
+        {
+            // ignore
+        }
     }
+
+    private void OpenRepoBtn_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("https://github.com/sunshineBoy-code/windows-dynamic-island")
+            {
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            // ignore
+        }
+    }
+
+    private void CheckUpdateBtn_Click(object sender, RoutedEventArgs e) => _onCheckUpdate();
 
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
