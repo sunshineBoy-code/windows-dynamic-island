@@ -38,6 +38,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _pomodoroTimer;
 
     private AppSettings _settings = new();
+    private SettingsWindow? _settingsWindow;
     private Forms.NotifyIcon? _trayIcon;
     private Forms.ToolStripMenuItem? _trayAutoDockItem;
     private Forms.ToolStripMenuItem? _trayAutoStartItem;
@@ -86,14 +87,14 @@ public partial class MainWindow : Window
         _eqTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
         _eqTimer.Tick += (_, _) => TickEqualizer();
 
-        _hoverExpandTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+        _hoverExpandTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(_settings.HoverExpandDelayMs) };
         _hoverExpandTimer.Tick += (_, _) =>
         {
             _hoverExpandTimer.Stop();
             SetExpanded(true);
         };
 
-        _leaveCollapseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _leaveCollapseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(_settings.LeaveCollapseDelayMs) };
         _leaveCollapseTimer.Tick += (_, _) =>
         {
             _leaveCollapseTimer.Stop();
@@ -129,12 +130,12 @@ public partial class MainWindow : Window
         _hwnd = new WindowInteropHelper(this).Handle;
         NativeInterop.HideFromAltTab(_hwnd);
 
-        // 注册剪贴板监听与全局快捷键 Alt+I
+        // 注册剪贴板监听与全局快捷键
         if (HwndSource.FromHwnd(_hwnd) is HwndSource source)
         {
             source.AddHook(WndProc);
             NativeInterop.AddClipboardFormatListener(_hwnd);
-            NativeInterop.RegisterHotKey(_hwnd, NativeInterop.ToggleIslandHotKeyId, NativeInterop.ModAlt, NativeInterop.VkI);
+            RegisterConfiguredHotKey();
         }
 
         // 监听分辨率变化、外接屏插拔、休眠唤醒与锁屏解锁，自动重新居中
@@ -147,6 +148,54 @@ public partial class MainWindow : Window
         _pollTimer.Start();
         _eqTimer.Start();
         _ = PollSystemAsync();
+    }
+
+    private void RegisterConfiguredHotKey()
+    {
+        if (_hwnd == 0) return;
+        NativeInterop.UnregisterHotKey(_hwnd, NativeInterop.ToggleIslandHotKeyId);
+        var (mods, vk, enabled) = AppSettings.ParseHotKey(_settings.HotKeyPreset);
+        if (enabled)
+        {
+            NativeInterop.RegisterHotKey(_hwnd, NativeInterop.ToggleIslandHotKeyId, mods, vk);
+        }
+    }
+
+    private void OpenSettingsWindow()
+    {
+        SetExpanded(false);
+        if (_settingsWindow != null && _settingsWindow.IsLoaded)
+        {
+            _settingsWindow.Activate();
+            return;
+        }
+
+        _settingsWindow = new SettingsWindow(
+            _settings,
+            ApplyLiveSettings,
+            () => _ = CheckUpdateAsync());
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
+    }
+
+    private void ApplyLiveSettings(AppSettings updated)
+    {
+        _settings = updated;
+        _hoverExpandTimer.Interval = TimeSpan.FromMilliseconds(_settings.HoverExpandDelayMs);
+        _leaveCollapseTimer.Interval = TimeSpan.FromMilliseconds(_settings.LeaveCollapseDelayMs);
+        MenuAutoDockItem.IsChecked = _settings.AutoDockIdle;
+        if (_trayAutoDockItem != null) _trayAutoDockItem.Checked = _settings.AutoDockIdle;
+        if (_trayAutoStartItem != null) _trayAutoStartItem.Checked = SettingsService.IsAutoStartEnabled();
+        if (!_settings.HideOnFullscreen && _isHiddenForFullscreen)
+        {
+            _isHiddenForFullscreen = false;
+            Show();
+        }
+        RegisterConfiguredHotKey();
+        PositionTopCenter();
+        RebuildTrayMonitorsMenu();
+        RefreshVisualState();
     }
 
     private void OnDisplayOrSessionChanged(object? sender, EventArgs e) => ScheduleRecenter();
@@ -296,7 +345,10 @@ public partial class MainWindow : Window
             SortAndSaveClipboard();
             RefreshClipboardVisibility();
             // 极简隐私提示：只显示“已复制”，不展示具体内容
-            ShowToast("✓", "已复制", string.Empty, isAccentBlue: false, durationSeconds: 1.3);
+            if (_settings.ShowCopyToast)
+            {
+                ShowToast("✓", "已复制", string.Empty, isAccentBlue: false, durationSeconds: 1.3);
+            }
         }
         catch
         {
@@ -373,11 +425,12 @@ public partial class MainWindow : Window
     private void InitTrayIcon()
     {
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("展开 / 收起面板 (Alt+I)", null, (_, _) => Dispatcher.Invoke(() =>
+        menu.Items.Add("展开 / 收起面板", null, (_, _) => Dispatcher.Invoke(() =>
         {
             Show();
             SetExpanded(!_isExpanded);
         }));
+        menu.Items.Add("⚙ 设置...", null, (_, _) => Dispatcher.Invoke(OpenSettingsWindow));
 
         _trayAutoDockItem = new Forms.ToolStripMenuItem("空闲自动收纳为顶部细条")
         {
@@ -576,7 +629,7 @@ public partial class MainWindow : Window
     private async Task PollSystemAsync()
     {
         // 1. 全屏避让检测
-        var fullscreen = NativeInterop.IsFullscreenBusy();
+        var fullscreen = _settings.HideOnFullscreen && NativeInterop.IsFullscreenBusy();
         if (fullscreen && !_isHiddenForFullscreen)
         {
             _isHiddenForFullscreen = true;
@@ -628,22 +681,23 @@ public partial class MainWindow : Window
         }
 
         // 蓝牙耳机 / 音频输出设备切换提示
-        if (!string.IsNullOrWhiteSpace(audio.DeviceName)
+        if (_settings.ShowAudioDeviceToast
+            && !string.IsNullOrWhiteSpace(audio.DeviceName)
             && !string.IsNullOrWhiteSpace(_lastAudioDeviceName)
             && !string.Equals(audio.DeviceName, _lastAudioDeviceName, StringComparison.Ordinal))
         {
             var shortDev = audio.DeviceName.Length > 22 ? audio.DeviceName[..22] + "…" : audio.DeviceName;
             ShowToast("🎧", "已连接", shortDev, isAccentBlue: true, durationSeconds: 2.6);
         }
-        else if (_lastVolume.HasValue && (_lastVolume.Value != audio.VolumePercent || _lastMuted != audio.IsMuted))
+        else if (_settings.ShowSystemHud && _lastVolume.HasValue && (_lastVolume.Value != audio.VolumePercent || _lastMuted != audio.IsMuted))
         {
             ShowHud(audio.IsMuted ? "🔇" : "🔊", audio.IsMuted ? 0 : audio.VolumePercent, HudStyle.Volume);
         }
-        else if (brightness >= 0 && _lastBrightness.HasValue && _lastBrightness.Value != brightness)
+        else if (_settings.ShowSystemHud && brightness >= 0 && _lastBrightness.HasValue && _lastBrightness.Value != brightness)
         {
             ShowHud("☀", brightness, HudStyle.Brightness);
         }
-        else if (_lastCharging.HasValue && _lastCharging.Value != power.IsCharging && power.BatteryPercent >= 0)
+        else if (_settings.ShowSystemHud && _lastCharging.HasValue && _lastCharging.Value != power.IsCharging && power.BatteryPercent >= 0)
         {
             ShowHud(power.IsCharging ? "⚡" : "🔋", power.BatteryPercent, HudStyle.Battery);
         }
@@ -791,7 +845,10 @@ public partial class MainWindow : Window
                 DockedAccentLine.Width = 34;
             }
 
-            AnimateIsland(132, 7, new CornerRadius(0, 0, 7, 7), topMargin: 0, isDockedBar: true);
+            double dockW = _settings.DockedBarWidth;
+            double dockH = _settings.DockedBarHeight;
+            double dockRadius = Math.Min(dockH, 8);
+            AnimateIsland(dockW, dockH, new CornerRadius(0, 0, dockRadius, dockRadius), topMargin: 0, isDockedBar: true);
             return;
         }
 
@@ -955,6 +1012,11 @@ public partial class MainWindow : Window
 
     // 胶囊右键菜单事件
     private void MenuToggleExpand_Click(object sender, RoutedEventArgs e) => SetExpanded(!_isExpanded);
+    private void MenuOpenSettings_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        OpenSettingsWindow();
+    }
     private void MenuAutoDock_Click(object sender, RoutedEventArgs e)
     {
         _settings.AutoDockIdle = MenuAutoDockItem.IsChecked;

@@ -46,7 +46,8 @@
                 MouseLeftButtonUp="IslandBorder_MouseLeftButtonUp">
             <Border.ContextMenu>
                 <ContextMenu Opened="IslandContextMenu_Opened">
-                    <MenuItem Header="展开 / 收起面板 (Alt+I)" Click="MenuToggleExpand_Click"/>
+                    <MenuItem Header="展开 / 收起面板" Click="MenuToggleExpand_Click"/>
+                    <MenuItem Header="⚙ 设置..." Click="MenuOpenSettings_Click"/>
                     <MenuItem x:Name="MenuAutoDockItem" Header="空闲自动收纳为顶部细条" IsCheckable="True" IsChecked="True" Click="MenuAutoDock_Click"/>
                     <MenuItem x:Name="MenuAutoStartItem" Header="开机自动启动" IsCheckable="True" Click="MenuAutoStart_Click"/>
                     <MenuItem x:Name="MenuMonitorsItem" Header="显示屏幕"/>
@@ -201,7 +202,8 @@
                         </Border>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock x:Name="BatteryText" Text="🔋 86%" Foreground="#B3FFFFFF" FontSize="11" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock x:Name="BatteryText" Text="🔋 86%" Foreground="#B3FFFFFF" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <Button Content="⚙" Width="22" Height="22" FontSize="11" Background="#16FFFFFF" Margin="0,0,5,0" Style="{StaticResource IconCircleButton}" Click="MenuOpenSettings_Click" ToolTip="设置"/>
                             <Button Content="✕" Width="22" Height="22" FontSize="10" Background="#16FFFFFF" Style="{StaticResource IconCircleButton}" Click="CollapseBtn_Click" ToolTip="收起"/>
                         </StackPanel>
                     </Grid>
