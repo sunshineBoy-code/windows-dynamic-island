@@ -26,9 +26,27 @@ namespace DynamicIsland;
 
 public partial class MainWindow : Window
 {
+    private static readonly SolidColorBrush FrozenMuteLineBrush = CreateFrozenBrush(Color.FromRgb(244, 63, 94));
+    private static readonly SolidColorBrush FrozenMicMutedLightBg = CreateFrozenBrush(Color.FromArgb(32, 239, 68, 68));
+    private static readonly SolidColorBrush FrozenMicMutedLightFg = CreateFrozenBrush(Color.FromRgb(220, 38, 38));
+    private static readonly SolidColorBrush FrozenMicMutedDarkBg = CreateFrozenBrush(Color.FromArgb(65, 244, 63, 94));
+    private static readonly SolidColorBrush FrozenMicMutedDarkFg = CreateFrozenBrush(Color.FromRgb(253, 164, 175));
+    private static readonly LinearGradientBrush FrozenHudBatteryBrush = CreateFrozenGradient(Color.FromRgb(52, 211, 153), Color.FromRgb(45, 212, 191));
+    private static readonly LinearGradientBrush FrozenHudBrightnessBrush = CreateFrozenGradient(Color.FromRgb(251, 191, 36), Color.FromRgb(253, 224, 71));
+    private static readonly LinearGradientBrush FrozenHudVolumeBrush = CreateFrozenGradient(Color.FromRgb(0, 122, 255), Color.FromRgb(90, 200, 250));
+
+    private static SolidColorBrush CreateFrozenBrush(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+    private static LinearGradientBrush CreateFrozenGradient(Color c1, Color c2)
+    {
+        var b = new LinearGradientBrush(c1, c2, 0);
+        b.Freeze();
+        return b;
+    }
+
     private readonly MediaService _mediaService = new();
     private readonly AudioVisualizerService _visualizer = new();
     private readonly DownloadsWatcherService _downloadsWatcher;
+    private readonly float[] _eqLevelsBuffer = new float[4];
 
     private readonly ObservableCollection<ShelfItem> _shelfItems = [];
     private readonly List<ClipboardEntry> _allClipboardItems = [];
@@ -69,6 +87,12 @@ public partial class MainWindow : Window
     private double _animTargetHeight = -1;
     private double _animTargetTopMargin = -1;
     private DateTime _suppressHoverUntilUtc = DateTime.MinValue;
+    private bool _pollInFlight;
+    private int _pollTickCount;
+    private Color? _lastAppliedAccent;
+    private LinearGradientBrush? _cachedMediaAccentBrush;
+    private SolidColorBrush? _cachedEq1Brush;
+    private SolidColorBrush? _cachedEq2Brush;
 
     private MediaSnapshot _media = new();
     private int? _lastVolume;
@@ -192,10 +216,8 @@ public partial class MainWindow : Window
         SystemEvents.SessionSwitch += OnSessionSwitch;
 
         InitTrayIcon();
-        _visualizer.Start();
         _downloadsWatcher.Start();
         _pollTimer.Start();
-        _eqTimer.Start();
         _insightsTimer.Start();
         _ = PollSystemAsync();
 
@@ -732,86 +754,123 @@ public partial class MainWindow : Window
 
     private async Task PollSystemAsync()
     {
-        // 展开态或正在截图时不自动隐藏，避免给 Pillux 截图时闪烁消失
-        var fullscreen = _settings.HideOnFullscreen && !_isExpanded && NativeInterop.IsFullscreenBusy();
-        if (fullscreen && !_isHiddenForFullscreen)
+        if (_pollInFlight) return;
+        _pollInFlight = true;
+        try
         {
-            _isHiddenForFullscreen = true;
-            Hide();
-            return;
+            _pollTickCount++;
+
+            // 展开态或正在截图时不自动隐藏，避免给 Pillux 截图时闪烁消失
+            var fullscreen = _settings.HideOnFullscreen && !_isExpanded && NativeInterop.IsFullscreenBusy();
+            if (fullscreen && !_isHiddenForFullscreen)
+            {
+                _isHiddenForFullscreen = true;
+                _visualizer.Stop();
+                _eqTimer.Stop();
+                Hide();
+                return;
+            }
+            if (!fullscreen && _isHiddenForFullscreen)
+            {
+                _isHiddenForFullscreen = false;
+                PositionTopCenter();
+                Show();
+            }
+            if (_isHiddenForFullscreen) return;
+
+            IdleClockText.Text = DateTime.Now.ToString("HH:mm");
+
+            bool needPerf = _isExpanded;
+            bool needBrightness = _settings.ShowSystemHud && (_pollTickCount % 3 == 1);
+
+            // 将 COM / 网卡枚举 / WMI 全部放到后台线程池执行，彻底零阻塞 WPF 渲染线程
+            var (audio, power, micMuted, perf, brightness) = await Task.Run(() =>
+            {
+                var a = NativeInterop.ReadAudioStatus();
+                var p = NativeInterop.ReadPowerStatus();
+                var m = NativeInterop.ReadMicMuted();
+                var pf = needPerf ? NativeInterop.ReadPerfSnapshot() : null;
+                // 仅对带电池的笔记本设备执行 WMI 亮度查询，台式机零 WMI 开销
+                var br = (needBrightness && p.BatteryPercent >= 0) ? NativeInterop.ReadScreenBrightness() : -1;
+                return (a, p, m, pf, br);
+            });
+
+            if (perf != null)
+            {
+                NetDownText.Text = $"↓ {FormatSpeed(perf.DownloadBytesPerSec)}";
+                NetUpText.Text = $"↑ {FormatSpeed(perf.UploadBytesPerSec)}";
+                CpuRamText.Text = $"CPU {perf.CpuPercent}% · RAM {perf.MemoryPercent}%";
+            }
+
+            if (micMuted.HasValue && micMuted.Value != _micMuted)
+            {
+                _micMuted = micMuted.Value;
+                UpdateMicButtonUi();
+            }
+
+            if (_isExpanded)
+            {
+                _updatingVolumeSlider = true;
+                VolumeSlider.Value = audio.IsMuted ? 0 : audio.VolumePercent;
+                VolValueText.Text = $"{(audio.IsMuted ? 0 : audio.VolumePercent)}%";
+                VolIconText.Text = audio.IsMuted || audio.VolumePercent == 0 ? "🔇" : "🔊";
+                _updatingVolumeSlider = false;
+
+                if (power.BatteryPercent >= 0)
+                {
+                    BatteryText.Visibility = Visibility.Visible;
+                    BatteryText.Text = $"{(power.IsCharging ? "⚡" : "🔋")} {power.BatteryPercent}%";
+                }
+                else
+                {
+                    BatteryText.Visibility = Visibility.Collapsed;
+                }
+            }
+
+            if (_settings.ShowAudioDeviceToast
+                && !string.IsNullOrWhiteSpace(audio.DeviceName)
+                && !string.IsNullOrWhiteSpace(_lastAudioDeviceName)
+                && !string.Equals(audio.DeviceName, _lastAudioDeviceName, StringComparison.Ordinal))
+            {
+                var shortDev = audio.DeviceName.Length > 22 ? audio.DeviceName[..22] + "…" : audio.DeviceName;
+                ShowToast("🎧", "已连接", shortDev, isAccentBlue: true, durationSeconds: 2.6);
+            }
+            else if (_settings.ShowSystemHud && _lastVolume.HasValue && (_lastVolume.Value != audio.VolumePercent || _lastMuted != audio.IsMuted))
+            {
+                ShowHud(audio.IsMuted ? "🔇" : "🔊", audio.IsMuted ? 0 : audio.VolumePercent, HudStyle.Volume);
+            }
+            else if (_settings.ShowSystemHud && brightness >= 0 && _lastBrightness.HasValue && _lastBrightness.Value != brightness)
+            {
+                ShowHud("☀", brightness, HudStyle.Brightness);
+            }
+            else if (_settings.ShowSystemHud && _lastCharging.HasValue && _lastCharging.Value != power.IsCharging && power.BatteryPercent >= 0)
+            {
+                ShowHud(power.IsCharging ? "⚡" : "🔋", power.BatteryPercent, HudStyle.Battery);
+            }
+
+            _lastAudioDeviceName = audio.DeviceName;
+            _lastVolume = audio.VolumePercent;
+            _lastMuted = audio.IsMuted;
+            _lastCharging = power.IsCharging;
+            if (brightness >= 0) _lastBrightness = brightness;
+
+            _media = await _mediaService.GetSnapshotAsync();
+            ApplyMediaUi();
+            RefreshVisualState();
+
+            // 自适应轮询频率：展开或播放媒体时 500ms，空闲收纳态自动降频到 1000ms 省电
+            var targetInterval = (_isExpanded || (_media.HasSession && _media.IsPlaying))
+                ? TimeSpan.FromMilliseconds(500)
+                : TimeSpan.FromMilliseconds(1000);
+            if (_pollTimer.Interval != targetInterval)
+            {
+                _pollTimer.Interval = targetInterval;
+            }
         }
-        if (!fullscreen && _isHiddenForFullscreen)
+        finally
         {
-            _isHiddenForFullscreen = false;
-            PositionTopCenter();
-            Show();
+            _pollInFlight = false;
         }
-        if (_isHiddenForFullscreen) return;
-
-        IdleClockText.Text = DateTime.Now.ToString("HH:mm");
-
-        var audio = NativeInterop.ReadAudioStatus();
-        var power = NativeInterop.ReadPowerStatus();
-        var brightness = NativeInterop.ReadScreenBrightness();
-        var micMuted = NativeInterop.ReadMicMuted();
-        var perf = NativeInterop.ReadPerfSnapshot();
-
-        NetDownText.Text = $"↓ {FormatSpeed(perf.DownloadBytesPerSec)}";
-        NetUpText.Text = $"↑ {FormatSpeed(perf.UploadBytesPerSec)}";
-        CpuRamText.Text = $"CPU {perf.CpuPercent}% · RAM {perf.MemoryPercent}%";
-
-        if (micMuted.HasValue)
-        {
-            _micMuted = micMuted.Value;
-            UpdateMicButtonUi();
-        }
-
-        _updatingVolumeSlider = true;
-        VolumeSlider.Value = audio.IsMuted ? 0 : audio.VolumePercent;
-        VolValueText.Text = $"{(audio.IsMuted ? 0 : audio.VolumePercent)}%";
-        VolIconText.Text = audio.IsMuted || audio.VolumePercent == 0 ? "🔇" : "🔊";
-        _updatingVolumeSlider = false;
-
-        if (power.BatteryPercent >= 0)
-        {
-            BatteryText.Visibility = Visibility.Visible;
-            BatteryText.Text = $"{(power.IsCharging ? "⚡" : "🔋")} {power.BatteryPercent}%";
-        }
-        else
-        {
-            BatteryText.Visibility = Visibility.Collapsed;
-        }
-
-        if (_settings.ShowAudioDeviceToast
-            && !string.IsNullOrWhiteSpace(audio.DeviceName)
-            && !string.IsNullOrWhiteSpace(_lastAudioDeviceName)
-            && !string.Equals(audio.DeviceName, _lastAudioDeviceName, StringComparison.Ordinal))
-        {
-            var shortDev = audio.DeviceName.Length > 22 ? audio.DeviceName[..22] + "…" : audio.DeviceName;
-            ShowToast("🎧", "已连接", shortDev, isAccentBlue: true, durationSeconds: 2.6);
-        }
-        else if (_settings.ShowSystemHud && _lastVolume.HasValue && (_lastVolume.Value != audio.VolumePercent || _lastMuted != audio.IsMuted))
-        {
-            ShowHud(audio.IsMuted ? "🔇" : "🔊", audio.IsMuted ? 0 : audio.VolumePercent, HudStyle.Volume);
-        }
-        else if (_settings.ShowSystemHud && brightness >= 0 && _lastBrightness.HasValue && _lastBrightness.Value != brightness)
-        {
-            ShowHud("☀", brightness, HudStyle.Brightness);
-        }
-        else if (_settings.ShowSystemHud && _lastCharging.HasValue && _lastCharging.Value != power.IsCharging && power.BatteryPercent >= 0)
-        {
-            ShowHud(power.IsCharging ? "⚡" : "🔋", power.BatteryPercent, HudStyle.Battery);
-        }
-
-        _lastAudioDeviceName = audio.DeviceName;
-        _lastVolume = audio.VolumePercent;
-        _lastMuted = audio.IsMuted;
-        _lastCharging = power.IsCharging;
-        if (brightness >= 0) _lastBrightness = brightness;
-
-        _media = await _mediaService.GetSnapshotAsync();
-        ApplyMediaUi();
-        RefreshVisualState();
     }
 
     private void ApplyMediaUi()
@@ -831,15 +890,19 @@ public partial class MainWindow : Window
         var ratio = _media.DurationSeconds > 0 ? Math.Clamp(_media.PositionSeconds / _media.DurationSeconds, 0, 1) : 0;
         MediaProgressFill.Width = Math.Round(ratio * trackWidth);
 
-        if (_media.AccentColor is Color accent)
+        if (_media.AccentColor is Color accent && _lastAppliedAccent != accent)
         {
+            _lastAppliedAccent = accent;
             var lighter = Color.FromRgb(
                 (byte)Math.Min(255, accent.R + 48),
                 (byte)Math.Min(255, accent.G + 48),
                 (byte)Math.Min(255, accent.B + 48));
-            MediaProgressFill.Background = new LinearGradientBrush(accent, lighter, 0);
-            EqBar1.Background = new SolidColorBrush(accent);
-            EqBar2.Background = new SolidColorBrush(lighter);
+            _cachedMediaAccentBrush = CreateFrozenGradient(accent, lighter);
+            _cachedEq1Brush = CreateFrozenBrush(accent);
+            _cachedEq2Brush = CreateFrozenBrush(lighter);
+            MediaProgressFill.Background = _cachedMediaAccentBrush;
+            EqBar1.Background = _cachedEq1Brush;
+            EqBar2.Background = _cachedEq2Brush;
         }
     }
 
@@ -854,9 +917,9 @@ public partial class MainWindow : Window
         HudProgressFill.Width = Math.Round((Math.Clamp(percent, 0, 100) / 100.0) * 140.0);
         HudProgressFill.Background = style switch
         {
-            HudStyle.Battery => new LinearGradientBrush(Color.FromRgb(52, 211, 153), Color.FromRgb(45, 212, 191), 0),
-            HudStyle.Brightness => new LinearGradientBrush(Color.FromRgb(251, 191, 36), Color.FromRgb(253, 224, 71), 0),
-            _ => new LinearGradientBrush(Color.FromRgb(56, 189, 248), Color.FromRgb(167, 139, 250), 0)
+            HudStyle.Battery => FrozenHudBatteryBrush,
+            HudStyle.Brightness => FrozenHudBrightnessBrush,
+            _ => FrozenHudVolumeBrush
         };
 
         _isToastVisible = false;
@@ -877,6 +940,7 @@ public partial class MainWindow : Window
             ToastView.Visibility = Visibility.Collapsed;
             ExpandedView.Visibility = Visibility.Visible;
             AnimateIsland(572, 322, new CornerRadius(26), topMargin: 8, isDockedBar: false);
+            UpdateVisualizerRunningState();
             return;
         }
 
@@ -890,6 +954,7 @@ public partial class MainWindow : Window
             HudView.Visibility = Visibility.Collapsed;
             ToastView.Visibility = Visibility.Visible;
             AnimateIsland(_toastHasDetail ? 296 : 136, 38, new CornerRadius(19), topMargin: 8, isDockedBar: false);
+            UpdateVisualizerRunningState();
             return;
         }
 
@@ -902,6 +967,7 @@ public partial class MainWindow : Window
             CompactMediaView.Visibility = Visibility.Collapsed;
             HudView.Visibility = Visibility.Visible;
             AnimateIsland(246, 40, new CornerRadius(20), topMargin: 8, isDockedBar: false);
+            UpdateVisualizerRunningState();
             return;
         }
 
@@ -915,17 +981,12 @@ public partial class MainWindow : Window
 
             if (_micMuted)
             {
-                DockedAccentLine.Background = new SolidColorBrush(Color.FromRgb(244, 63, 94));
+                DockedAccentLine.Background = FrozenMuteLineBrush;
                 DockedAccentLine.Width = 42;
             }
-            else if (_media.HasSession && _media.IsPlaying)
+            else if (_media.HasSession && _media.IsPlaying && _cachedMediaAccentBrush != null)
             {
-                var c1 = _media.AccentColor ?? Color.FromRgb(56, 189, 248);
-                var c2 = Color.FromRgb(
-                    (byte)Math.Min(255, c1.R + 55),
-                    (byte)Math.Min(255, c1.G + 45),
-                    (byte)Math.Min(255, c1.B + 55));
-                DockedAccentLine.Background = new LinearGradientBrush(c1, c2, 0);
+                DockedAccentLine.Background = _cachedMediaAccentBrush;
                 DockedAccentLine.Width = 54;
             }
             else
@@ -938,6 +999,7 @@ public partial class MainWindow : Window
             double dockH = _settings.DockedBarHeight;
             double dockRadius = Math.Min(dockH, 8);
             AnimateIsland(dockW, dockH, new CornerRadius(0, 0, dockRadius, dockRadius), topMargin: 0, isDockedBar: true);
+            UpdateVisualizerRunningState();
             return;
         }
 
@@ -948,6 +1010,7 @@ public partial class MainWindow : Window
             IdleView.Visibility = Visibility.Collapsed;
             CompactMediaView.Visibility = Visibility.Visible;
             AnimateIsland(260, 40, new CornerRadius(20), topMargin: 8, isDockedBar: false);
+            UpdateVisualizerRunningState();
             return;
         }
 
@@ -955,6 +1018,22 @@ public partial class MainWindow : Window
         IdleView.Visibility = Visibility.Visible;
         IdleRightBadge.Text = "Pillux";
         AnimateIsland(166, 38, new CornerRadius(19), topMargin: 8, isDockedBar: false);
+        UpdateVisualizerRunningState();
+    }
+
+    private void UpdateVisualizerRunningState()
+    {
+        bool shouldRun = CompactMediaView.Visibility == Visibility.Visible && _media.IsPlaying && IsVisible;
+        if (shouldRun)
+        {
+            if (!_visualizer.IsRunning) _visualizer.Start();
+            if (!_eqTimer.IsEnabled) _eqTimer.Start();
+        }
+        else
+        {
+            if (_eqTimer.IsEnabled) _eqTimer.Stop();
+            if (_visualizer.IsRunning) _visualizer.Stop();
+        }
     }
 
     private void AnimateIsland(double targetWidth, double targetHeight, CornerRadius targetRadius, double topMargin, bool isDockedBar)
@@ -1011,11 +1090,11 @@ public partial class MainWindow : Window
             EqBar1.Height = 3.5; EqBar2.Height = 5.5; EqBar3.Height = 3.5; EqBar4.Height = 4.5;
             return;
         }
-        var levels = _visualizer.GetLevels();
-        EqBar1.Height = 3 + levels[0] * 11;
-        EqBar2.Height = 3 + levels[1] * 11;
-        EqBar3.Height = 3 + levels[2] * 11;
-        EqBar4.Height = 3 + levels[3] * 11;
+        _visualizer.CopyLevels(_eqLevelsBuffer);
+        EqBar1.Height = 3 + _eqLevelsBuffer[0] * 11;
+        EqBar2.Height = 3 + _eqLevelsBuffer[1] * 11;
+        EqBar3.Height = 3 + _eqLevelsBuffer[2] * 11;
+        EqBar4.Height = 3 + _eqLevelsBuffer[3] * 11;
     }
 
     private static string FormatDuration(double secs)
@@ -1395,18 +1474,14 @@ public partial class MainWindow : Window
         if (_micMuted)
         {
             MicMuteBtn.Content = "🔇 麦已静音";
-            MicMuteBtn.Background = new SolidColorBrush(palette.IsLight
-                ? Color.FromArgb(32, 239, 68, 68)
-                : Color.FromArgb(65, 244, 63, 94));
-            MicMuteBtn.Foreground = new SolidColorBrush(palette.IsLight
-                ? Color.FromRgb(220, 38, 38)
-                : Color.FromRgb(253, 164, 175));
+            MicMuteBtn.Background = palette.IsLight ? FrozenMicMutedLightBg : FrozenMicMutedDarkBg;
+            MicMuteBtn.Foreground = palette.IsLight ? FrozenMicMutedLightFg : FrozenMicMutedDarkFg;
         }
         else
         {
             MicMuteBtn.Content = "🎤 麦克风";
-            MicMuteBtn.Background = new SolidColorBrush(palette.ControlBg);
-            MicMuteBtn.Foreground = new SolidColorBrush(palette.TextPrimary);
+            MicMuteBtn.SetResourceReference(BackgroundProperty, "ThemeControlBgBrush");
+            MicMuteBtn.SetResourceReference(ForegroundProperty, "ThemeTextPrimaryBrush");
         }
     }
 

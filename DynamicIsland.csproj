@@ -10,10 +10,11 @@
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <AssemblyName>Pillux</AssemblyName>
     <RootNamespace>DynamicIsland</RootNamespace>
-    <Version>2.4.1</Version>
+    <Version>2.5.0</Version>
     <Authors>Pillux</Authors>
     <Product>Pillux</Product>
     <PublishSingleFile>true</PublishSingleFile>
+    <PublishReadyToRun>true</PublishReadyToRun>
     <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>

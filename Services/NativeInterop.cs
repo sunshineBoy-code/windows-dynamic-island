@@ -152,7 +152,15 @@ public static class NativeInterop
         };
     }
 
+    private static readonly object AudioLock = new();
+    private static MMDeviceEnumerator? _sharedEnumerator;
     private static bool _brightnessUnsupported;
+
+    private static MMDeviceEnumerator GetAudioEnumerator()
+    {
+        _sharedEnumerator ??= new MMDeviceEnumerator();
+        return _sharedEnumerator;
+    }
 
     public static int ReadScreenBrightness()
     {
@@ -181,70 +189,81 @@ public static class NativeInterop
 
     public static AudioSnapshot ReadAudioStatus()
     {
-        try
+        lock (AudioLock)
         {
-            using var enumerator = new MMDeviceEnumerator();
-            using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            var vol = (int)Math.Round(device.AudioEndpointVolume.MasterVolumeLevelScalar * 100f);
-            return new AudioSnapshot
+            try
             {
-                VolumePercent = Math.Clamp(vol, 0, 100),
-                IsMuted = device.AudioEndpointVolume.Mute,
-                DeviceName = device.FriendlyName ?? string.Empty
-            };
-        }
-        catch
-        {
-            return new AudioSnapshot();
+                using var device = GetAudioEnumerator().GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                var vol = (int)Math.Round(device.AudioEndpointVolume.MasterVolumeLevelScalar * 100f);
+                return new AudioSnapshot
+                {
+                    VolumePercent = Math.Clamp(vol, 0, 100),
+                    IsMuted = device.AudioEndpointVolume.Mute,
+                    DeviceName = device.FriendlyName ?? string.Empty
+                };
+            }
+            catch
+            {
+                _sharedEnumerator?.Dispose();
+                _sharedEnumerator = null;
+                return new AudioSnapshot();
+            }
         }
     }
 
     public static void WriteSystemVolume(int percent)
     {
-        try
+        lock (AudioLock)
         {
-            var clamped = Math.Clamp(percent, 0, 100);
-            using var enumerator = new MMDeviceEnumerator();
-            using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            device.AudioEndpointVolume.MasterVolumeLevelScalar = clamped / 100f;
-            if (clamped > 0 && device.AudioEndpointVolume.Mute)
+            try
             {
-                device.AudioEndpointVolume.Mute = false;
+                var clamped = Math.Clamp(percent, 0, 100);
+                using var device = GetAudioEnumerator().GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                device.AudioEndpointVolume.MasterVolumeLevelScalar = clamped / 100f;
+                if (clamped > 0 && device.AudioEndpointVolume.Mute)
+                {
+                    device.AudioEndpointVolume.Mute = false;
+                }
             }
-        }
-        catch
-        {
-            // ignore
+            catch
+            {
+                _sharedEnumerator?.Dispose();
+                _sharedEnumerator = null;
+            }
         }
     }
 
     public static bool? ReadMicMuted()
     {
-        try
+        lock (AudioLock)
         {
-            using var enumerator = new MMDeviceEnumerator();
-            using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
-            return device.AudioEndpointVolume.Mute;
-        }
-        catch
-        {
-            return null;
+            try
+            {
+                using var device = GetAudioEnumerator().GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
+                return device.AudioEndpointVolume.Mute;
+            }
+            catch
+            {
+                return null;
+            }
         }
     }
 
     public static bool? ToggleMicMute()
     {
-        try
+        lock (AudioLock)
         {
-            using var enumerator = new MMDeviceEnumerator();
-            using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
-            var next = !device.AudioEndpointVolume.Mute;
-            device.AudioEndpointVolume.Mute = next;
-            return next;
-        }
-        catch
-        {
-            return null;
+            try
+            {
+                using var device = GetAudioEnumerator().GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
+                var next = !device.AudioEndpointVolume.Mute;
+                device.AudioEndpointVolume.Mute = next;
+                return next;
+            }
+            catch
+            {
+                return null;
+            }
         }
     }
 
