@@ -50,6 +50,45 @@ public static class NativeInterop
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(nint hWnd, out uint processId);
 
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(nint hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(nint hWnd, int nCmdShow);
+
+    [DllImport("psapi.dll")]
+    private static extern bool EmptyWorkingSet(nint hProcess);
+
+    public static void BringWindowToFront(nint hwnd)
+    {
+        if (hwnd == 0) return;
+        ShowWindow(hwnd, 9); // SW_RESTORE
+        SetForegroundWindow(hwnd);
+    }
+
+    /// <summary>
+    /// 安全清理空闲工作集内存（释放未使用的物理内存页，零风险不杀进程）。
+    /// </summary>
+    public static int TrimSystemMemory()
+    {
+        int trimmedCount = 0;
+        try
+        {
+            foreach (var proc in Process.GetProcesses())
+            {
+                try
+                {
+                    if (proc.Id <= 4) continue;
+                    if (EmptyWorkingSet(proc.Handle)) trimmedCount++;
+                }
+                catch { }
+                finally { proc.Dispose(); }
+            }
+        }
+        catch { }
+        return trimmedCount;
+    }
+
     private static readonly HashSet<string> ScreenshotAndOverlayProcesses = new(StringComparer.OrdinalIgnoreCase)
     {
         "ScreenClippingHost", "SnippingTool", "Snipaste", "PixPin", "ShareX",
@@ -294,10 +333,13 @@ public static class NativeInterop
         }
 
         int mem = 0;
+        double totalGb = 0, usedGb = 0;
         var memStatus = new MemoryStatusEx { dwLength = (uint)Marshal.SizeOf<MemoryStatusEx>() };
         if (GlobalMemoryStatusEx(ref memStatus))
         {
             mem = (int)Math.Clamp(memStatus.dwMemoryLoad, 0, 100);
+            totalGb = memStatus.ullTotalPhys / (1024.0 * 1024.0 * 1024.0);
+            usedGb = (memStatus.ullTotalPhys - memStatus.ullAvailPhys) / (1024.0 * 1024.0 * 1024.0);
         }
 
         long totalRx = 0, totalTx = 0;
@@ -338,6 +380,8 @@ public static class NativeInterop
         {
             CpuPercent = cpu,
             MemoryPercent = mem,
+            TotalMemoryGb = totalGb,
+            UsedMemoryGb = usedGb,
             DownloadBytesPerSec = downBps,
             UploadBytesPerSec = upBps
         };

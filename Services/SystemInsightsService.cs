@@ -6,9 +6,9 @@ namespace DynamicIsland.Services;
 
 public static class SystemInsightsService
 {
-    public static List<ProcessMemoryItem> GetTopMemoryProcesses(int count = 6)
+    public static List<ProcessMemoryItem> GetTopMemoryProcesses(int count = 8, double totalMemoryGb = 16.0)
     {
-        var map = new Dictionary<string, (long Bytes, int Count)>(StringComparer.OrdinalIgnoreCase);
+        var map = new Dictionary<string, (long Bytes, int Count, string? ExePath)>(StringComparer.OrdinalIgnoreCase);
         try
         {
             foreach (var proc in Process.GetProcesses())
@@ -20,11 +20,13 @@ public static class SystemInsightsService
                     var ws = proc.WorkingSet64;
                     if (map.TryGetValue(name, out var existing))
                     {
-                        map[name] = (existing.Bytes + ws, existing.Count + 1);
+                        map[name] = (existing.Bytes + ws, existing.Count + 1, existing.ExePath);
                     }
                     else
                     {
-                        map[name] = (ws, 1);
+                        string? exePath = null;
+                        try { exePath = proc.MainModule?.FileName; } catch { }
+                        map[name] = (ws, 1, exePath);
                     }
                 }
                 catch
@@ -42,14 +44,21 @@ public static class SystemInsightsService
             // ignore
         }
 
+        double totalMb = Math.Max(1024.0, totalMemoryGb * 1024.0);
         return map
             .OrderByDescending(kv => kv.Value.Bytes)
             .Take(count)
-            .Select(kv => new ProcessMemoryItem
+            .Select(kv =>
             {
-                ProcessName = kv.Key,
-                InstanceCount = kv.Value.Count,
-                MemoryMb = kv.Value.Bytes / (1024.0 * 1024.0)
+                double mb = kv.Value.Bytes / (1024.0 * 1024.0);
+                return new ProcessMemoryItem
+                {
+                    ProcessName = kv.Key,
+                    InstanceCount = kv.Value.Count,
+                    MemoryMb = mb,
+                    MemoryPercent = Math.Clamp((mb / totalMb) * 100.0, 0.1, 100.0),
+                    AppIcon = !string.IsNullOrEmpty(kv.Value.ExePath) ? QuickLaunchService.ExtractIcon(kv.Value.ExePath) : null
+                };
             })
             .ToList();
     }

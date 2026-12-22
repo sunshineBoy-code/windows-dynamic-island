@@ -40,6 +40,11 @@ public sealed class ShelfItem
     public SolidColorBrush BadgeBackground { get; init; } = new(Color.FromArgb(60, 16, 185, 129));
     public SolidColorBrush BadgeForeground { get; init; } = new(Color.FromRgb(110, 231, 183));
     public bool IsImageFile => Extension is "PNG" or "JPG" or "JPEG" or "BMP" or "WEBP";
+    public bool IsFromDownload { get; init; }
+    [JsonIgnore]
+    public ImageSource? FileIcon { get; init; }
+    [JsonIgnore]
+    public bool HasFileIcon => FileIcon != null;
 }
 
 public sealed class QuickAppItem
@@ -61,8 +66,14 @@ public sealed class ProcessMemoryItem
     public string ProcessName { get; init; } = string.Empty;
     public int InstanceCount { get; init; }
     public double MemoryMb { get; init; }
-    public string DisplayName => InstanceCount > 1 ? $"{ProcessName} ({InstanceCount})" : ProcessName;
+    public double MemoryPercent { get; init; }
+    public ImageSource? AppIcon { get; init; }
+    public bool HasAppIcon => AppIcon != null;
+    public string CountBadge => InstanceCount > 1 ? InstanceCount.ToString() : string.Empty;
+    public bool HasMultiple => InstanceCount > 1;
     public string MemoryLabel => MemoryMb >= 1024 ? $"{MemoryMb / 1024.0:F2} GB" : $"{MemoryMb:F0} MB";
+    public string PercentLabel => $"{MemoryPercent:F1}%";
+    public double BarWidth => Math.Clamp(MemoryPercent * 5.2, 6, 160);
 }
 
 public sealed class TcpPortItem
@@ -85,16 +96,19 @@ public sealed class ClipboardEntry
     public BitmapImage? Thumbnail { get; set; }
 
     public bool HasImage => Thumbnail != null;
-    public string PinIcon => IsPinned ? "📌" : "📍";
+    public string TypeIcon => KindBadge switch { "图片" => "🖼", "文件" => "📁", _ => "📄" };
+    public string PinIcon => IsPinned ? "★" : "☆";
     public SolidColorBrush PinForeground => IsPinned
-        ? new SolidColorBrush(Color.FromRgb(251, 191, 36))
-        : new SolidColorBrush(Color.FromArgb(110, 255, 255, 255));
+        ? new SolidColorBrush(Color.FromRgb(245, 158, 11))
+        : new SolidColorBrush(Color.FromRgb(142, 142, 147));
 }
 
 public sealed class PerfSnapshot
 {
     public int CpuPercent { get; init; }
     public int MemoryPercent { get; init; }
+    public double TotalMemoryGb { get; init; }
+    public double UsedMemoryGb { get; init; }
     public double DownloadBytesPerSec { get; init; }
     public double UploadBytesPerSec { get; init; }
 }

@@ -23,6 +23,7 @@ public partial class SettingsWindow : Window
     [
         ("MacWhite", "macOS 冰川白（默认）"),
         ("MacStarlight", "macOS 星光暖白"),
+        ("MacBlack", "macOS 深空黑"),
         ("MacGraphite", "macOS 深空石墨"),
         ("Midnight", "macOS 午夜钛金属")
     ];

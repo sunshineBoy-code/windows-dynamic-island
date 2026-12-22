@@ -50,6 +50,27 @@ public static class ThemeService
             PlayBtnBg: Color.FromRgb(29, 29, 31),
             PlayBtnFg: Color.FromRgb(255, 255, 255)),
 
+        // macOS 深空纯黑（NotchIsland 同款深邃纯黑 + 柔和深灰卡片）
+        "MacBlack" => new IslandThemePalette(
+            "MacBlack",
+            "macOS 深空黑",
+            IsLight: false,
+            MakeVerticalBg(Color.FromArgb(248, 10, 11, 14), Color.FromArgb(250, 5, 6, 8)),
+            MakeVerticalBg(Color.FromArgb(65, 255, 255, 255), Color.FromArgb(22, 255, 255, 255)),
+            MakeLine(Color.FromRgb(10, 132, 255), Color.FromRgb(52, 211, 153)),
+            Color.FromRgb(0, 0, 0),
+            ShadowOpacity: 0.65,
+            CardBg: Color.FromArgb(255, 20, 21, 26),
+            CardBorder: Color.FromArgb(28, 255, 255, 255),
+            ControlBg: Color.FromArgb(255, 28, 30, 36),
+            ActiveTabBg: Color.FromArgb(46, 255, 255, 255),
+            TextPrimary: Color.FromRgb(245, 245, 247),
+            TextSecondary: Color.FromArgb(185, 255, 255, 255),
+            TextMuted: Color.FromArgb(115, 255, 255, 255),
+            AccentColor: Color.FromRgb(10, 132, 255),
+            PlayBtnBg: Color.FromRgb(255, 255, 255),
+            PlayBtnFg: Color.FromRgb(10, 11, 14)),
+
         // macOS 深空石墨（Apple Dark Glass）
         "MacGraphite" => new IslandThemePalette(
             "MacGraphite",
