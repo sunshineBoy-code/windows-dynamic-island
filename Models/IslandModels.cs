@@ -38,6 +38,32 @@ public sealed class ShelfItem
     public string SizeText { get; init; } = string.Empty;
     public SolidColorBrush BadgeBackground { get; init; } = new(Color.FromArgb(60, 16, 185, 129));
     public SolidColorBrush BadgeForeground { get; init; } = new(Color.FromRgb(110, 231, 183));
+    public bool IsImageFile => Extension is "PNG" or "JPG" or "JPEG" or "BMP" or "WEBP";
+}
+
+public sealed class QuickAppItem
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = string.Empty;
+    public string ExecutablePath { get; set; } = string.Empty;
+    public string IconGlyph { get; set; } = "🚀";
+}
+
+public sealed class ProcessMemoryItem
+{
+    public string ProcessName { get; init; } = string.Empty;
+    public int InstanceCount { get; init; }
+    public double MemoryMb { get; init; }
+    public string DisplayName => InstanceCount > 1 ? $"{ProcessName} ({InstanceCount})" : ProcessName;
+    public string MemoryLabel => MemoryMb >= 1024 ? $"{MemoryMb / 1024.0:F2} GB" : $"{MemoryMb:F0} MB";
+}
+
+public sealed class TcpPortItem
+{
+    public int Port { get; init; }
+    public string ProcessName { get; init; } = string.Empty;
+    public int Pid { get; init; }
+    public string PortLabel => $":{Port}";
 }
 
 public sealed class ClipboardEntry

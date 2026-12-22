@@ -357,6 +357,7 @@
                                         </StackPanel>
                                         <ComboBox x:Name="HotKeyCombo" Width="170" HorizontalAlignment="Right" Style="{StaticResource CleanComboBox}" SelectionChanged="Combo_SelectionChanged"/>
                                     </Grid>
+                                    <TextBlock Text="内置直达快捷键：Alt+Shift+V 直达剪贴板 · Alt+Shift+N 直达便签 · Ctrl+1~5 切页 · Esc 收起" Foreground="#73FFFFFF" FontSize="10.5" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
 

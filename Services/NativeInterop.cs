@@ -58,8 +58,13 @@ public static class NativeInterop
     public const int WmClipboardUpdate = 0x031D;
     public const int WmHotKey = 0x0312;
     public const int ToggleIslandHotKeyId = 0x4101;
+    public const int ClipDirectHotKeyId = 0x4102;
+    public const int NotesDirectHotKeyId = 0x4103;
     public const uint ModAlt = 0x0001;
+    public const uint ModShift = 0x0004;
     public const uint VkI = 0x49;
+    public const uint VkV = 0x56;
+    public const uint VkN = 0x4E;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct PowerStatusStruct

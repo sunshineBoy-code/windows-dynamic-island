@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Pillux"
-        Width="560"
-        Height="310"
+        Width="620"
+        Height="370"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -14,14 +14,15 @@
         DragEnter="Window_DragEnter"
         DragLeave="Window_DragLeave"
         Drop="Window_Drop"
+        PreviewKeyDown="Window_PreviewKeyDown"
         Loaded="Window_Loaded">
 
     <Grid Background="Transparent">
-        <!-- 顶部隐形扩展触发热区（高度14px，鼠标轻推屏幕顶部中央即可轻松唤醒纤薄黑条） -->
+        <!-- 顶部隐形扩展触发热区（高度14px，鼠标轻推屏幕顶部中央即可唤醒纤薄黑条） -->
         <Border x:Name="TopTriggerZone"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
-                Width="200"
+                Width="220"
                 Height="14"
                 Background="#01000000"
                 Cursor="Hand"
@@ -29,7 +30,7 @@
                 MouseLeave="IslandBorder_MouseLeave"
                 MouseLeftButtonUp="IslandBorder_MouseLeftButtonUp"/>
 
-        <!-- 灵动岛主体胶囊（仅此区域接收鼠标事件，外部透明区域自动穿透） -->
+        <!-- Pillux 主体胶囊（仅此区域接收鼠标事件，外部透明区域自动穿透） -->
         <Border x:Name="IslandBorder"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
@@ -72,11 +73,11 @@
                 </LinearGradientBrush>
             </Border.Background>
             <Border.Effect>
-                <DropShadowEffect Color="Black" BlurRadius="22" ShadowDepth="6" Opacity="0.65"/>
+                <DropShadowEffect Color="Black" BlurRadius="22" ShadowDepth="6" Opacity="0.68"/>
             </Border.Effect>
 
             <Grid>
-                <!-- 0. 顶部收纳极简黑条态（空闲时几乎零占地） -->
+                <!-- 0. 顶部收纳极简黑条态 -->
                 <Grid x:Name="DockedBarView" Visibility="Visible">
                     <Border x:Name="DockedAccentLine"
                             Height="2"
@@ -150,7 +151,7 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- 3. 系统 HUD 瞬态提示（音量 / 电源） -->
+                <!-- 3. 系统 HUD 瞬态提示 -->
                 <Grid x:Name="HudView" Margin="14,0" Visibility="Collapsed">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -171,27 +172,27 @@
                     <TextBlock x:Name="HudPercentText" Grid.Column="2" Text="72%" Foreground="#F0FFFFFF" FontSize="11" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
                 </Grid>
 
-                <!-- 4. 消息回馈胶囊（复制成功 / 检查更新反馈） -->
+                <!-- 4. 消息回馈胶囊（复制成功 / 下载完成 / 蓝牙连接 / 检查更新） -->
                 <Grid x:Name="ToastView" Margin="14,0" Visibility="Collapsed">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border x:Name="ToastBadge" Width="20" Height="20" CornerRadius="10" Background="#2E34D399" VerticalAlignment="Center" Margin="0,0,7,0">
                             <TextBlock x:Name="ToastIconText" Text="✓" Foreground="#34D399" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock x:Name="ToastTitleText" Text="已复制" Foreground="#34D399" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="ToastDetailText" Text="" Foreground="#C8FFFFFF" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="170" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <TextBlock x:Name="ToastDetailText" Text="" Foreground="#C8FFFFFF" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="175" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                     </StackPanel>
                 </Grid>
 
-                <!-- 5. 展开态大卡片 -->
-                <Grid x:Name="ExpandedView" Margin="16,14,16,12" Visibility="Collapsed" Cursor="Arrow">
+                <!-- 5. 展开态大卡片（NotchIsland 启发式 5 模块工作台布局） -->
+                <Grid x:Name="ExpandedView" Margin="16,13,16,11" Visibility="Collapsed" Cursor="Arrow">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- 顶部栏：4 个 Tab 切换 + 电量 + 收起按钮 -->
-                    <Grid Margin="0,0,0,12">
+                    <!-- 顶部栏：5 个模块 Tab (Ctrl+1~5) + 电量 + 设置 + 收起 -->
+                    <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
@@ -200,34 +201,37 @@
 
                         <Border Background="#12FFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" CornerRadius="14" Padding="2">
                             <StackPanel Orientation="Horizontal">
-                                <Button x:Name="TabMediaBtn" Content="🎵 媒体" Style="{StaticResource PillTabButton}" Click="TabMediaBtn_Click"/>
-                                <Button x:Name="TabClipBtn" Content="📋 剪贴板" Style="{StaticResource PillTabButton}" Click="TabClipBtn_Click"/>
-                                <Button x:Name="TabShelfBtn" Content="📁 暂存区" Style="{StaticResource PillTabButton}" Click="TabShelfBtn_Click"/>
-                                <Button x:Name="TabTimerBtn" Content="🍅 专注" Style="{StaticResource PillTabButton}" Click="TabTimerBtn_Click"/>
+                                <Button x:Name="TabMediaBtn" Content="🎵 媒体" Style="{StaticResource PillTabButton}" Click="TabMediaBtn_Click" ToolTip="Ctrl+1"/>
+                                <Button x:Name="TabClipBtn" Content="📋 剪贴板" Style="{StaticResource PillTabButton}" Click="TabClipBtn_Click" ToolTip="Ctrl+2 / Alt+Shift+V"/>
+                                <Button x:Name="TabShelfBtn" Content="📁 中转站" Style="{StaticResource PillTabButton}" Click="TabShelfBtn_Click" ToolTip="Ctrl+3"/>
+                                <Button x:Name="TabSysBtn" Content="📊 系统" Style="{StaticResource PillTabButton}" Click="TabSysBtn_Click" ToolTip="Ctrl+4"/>
+                                <Button x:Name="TabNotesBtn" Content="📝 便签" Style="{StaticResource PillTabButton}" Click="TabNotesBtn_Click" ToolTip="Ctrl+5 / Alt+Shift+N"/>
                             </StackPanel>
                         </Border>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock x:Name="BatteryText" Text="🔋 86%" Foreground="#B3FFFFFF" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <Button Content="⚙" Width="22" Height="22" FontSize="11" Background="#16FFFFFF" Margin="0,0,5,0" Style="{StaticResource IconCircleButton}" Click="MenuOpenSettings_Click" ToolTip="设置"/>
-                            <Button Content="✕" Width="22" Height="22" FontSize="10" Background="#16FFFFFF" Style="{StaticResource IconCircleButton}" Click="CollapseBtn_Click" ToolTip="收起"/>
+                            <Button Content="✕" Width="22" Height="22" FontSize="10" Background="#16FFFFFF" Style="{StaticResource IconCircleButton}" Click="CollapseBtn_Click" ToolTip="收起 (Esc)"/>
                         </StackPanel>
                     </Grid>
 
-                    <!-- 内容区 A：媒体播放器 -->
+                    <!-- Tab 1：媒体播放 + 常用应用快捷启动器 -->
                     <Grid x:Name="MediaPanel" Grid.Row="1" Visibility="Visible">
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
+                        <!-- 上半区：媒体播放器 -->
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
 
-                            <Border Width="58" Height="58" CornerRadius="12" ClipToBounds="True" BorderBrush="#1FFFFFFF" BorderThickness="1">
+                            <Border Width="54" Height="54" CornerRadius="12" ClipToBounds="True" BorderBrush="#1FFFFFFF" BorderThickness="1">
                                 <Border.Background>
                                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                                         <GradientStop Color="#4F46E5" Offset="0"/>
@@ -236,18 +240,17 @@
                                     </LinearGradientBrush>
                                 </Border.Background>
                                 <Grid>
-                                    <TextBlock Text="♫" Foreground="#CCFFFFFF" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <TextBlock Text="♫" Foreground="#CCFFFFFF" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     <Image x:Name="ExpandedAlbumImage" Stretch="UniformToFill"/>
                                 </Grid>
                             </Border>
 
                             <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                                <TextBlock x:Name="ExpandedTitleText" Text="未在播放媒体" Foreground="White" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock x:Name="ExpandedArtistText" Text="打开音乐或浏览器视频即可联动" Foreground="#8CFFFFFF" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,2,0,8"/>
+                                <TextBlock x:Name="ExpandedTitleText" Text="未在播放媒体" Foreground="White" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="ExpandedArtistText" Text="打开音乐或浏览器视频即可联动" Foreground="#8CFFFFFF" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="0,1,0,6"/>
 
-                                <!-- 支持点击跳转的进度条 -->
-                                <Border x:Name="MediaProgressTrack" Height="7" CornerRadius="3.5" Background="#22FFFFFF" ClipToBounds="True" Cursor="Hand" MouseLeftButtonUp="MediaProgressTrack_MouseLeftButtonUp">
-                                    <Border x:Name="MediaProgressFill" HorizontalAlignment="Left" Width="0" CornerRadius="3.5">
+                                <Border x:Name="MediaProgressTrack" Height="6" CornerRadius="3" Background="#22FFFFFF" ClipToBounds="True" Cursor="Hand" MouseLeftButtonUp="MediaProgressTrack_MouseLeftButtonUp">
+                                    <Border x:Name="MediaProgressFill" HorizontalAlignment="Left" Width="0" CornerRadius="3">
                                         <Border.Background>
                                             <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
                                                 <GradientStop Color="#38BDF8" Offset="0"/>
@@ -257,15 +260,15 @@
                                         </Border.Background>
                                     </Border>
                                 </Border>
-                                <Grid Margin="0,3,0,0">
-                                    <TextBlock x:Name="MediaPosText" Text="0:00" Foreground="#66FFFFFF" FontSize="10" HorizontalAlignment="Left"/>
-                                    <TextBlock x:Name="MediaDurText" Text="0:00" Foreground="#66FFFFFF" FontSize="10" HorizontalAlignment="Right"/>
+                                <Grid Margin="0,2,0,0">
+                                    <TextBlock x:Name="MediaPosText" Text="0:00" Foreground="#66FFFFFF" FontSize="9.5" HorizontalAlignment="Left"/>
+                                    <TextBlock x:Name="MediaDurText" Text="0:00" Foreground="#66FFFFFF" FontSize="9.5" HorizontalAlignment="Right"/>
                                 </Grid>
                             </StackPanel>
                         </Grid>
 
-                        <!-- 底部播放控制 + 音量滑块 -->
-                        <Grid Grid.Row="1" VerticalAlignment="Bottom" Margin="0,10,0,0">
+                        <!-- 中间：播放控制 + 系统音量 -->
+                        <Grid Grid.Row="1" Margin="0,8,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -280,24 +283,74 @@
 
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock x:Name="VolIconText" Text="🔊" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <Slider x:Name="VolumeSlider" Width="116" Minimum="0" Maximum="100" Value="50" VerticalAlignment="Center" ValueChanged="VolumeSlider_ValueChanged"/>
+                                <Slider x:Name="VolumeSlider" Width="128" Minimum="0" Maximum="100" Value="50" VerticalAlignment="Center" ValueChanged="VolumeSlider_ValueChanged"/>
                                 <TextBlock x:Name="VolValueText" Text="50%" Foreground="#99FFFFFF" FontSize="11" Width="34" TextAlignment="Right" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Grid>
+
+                        <!-- 下半区：4 列常用应用快捷启动器 -->
+                        <Border Grid.Row="2" Background="#0BFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" CornerRadius="12" Padding="8,6">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <Grid Margin="2,0,2,5">
+                                    <TextBlock Text="⚡ 快捷启动（右键可移除）" Foreground="#73FFFFFF" FontSize="10" VerticalAlignment="Center"/>
+                                    <Button Content="+ 添加应用" HorizontalAlignment="Right" Padding="8,2" FontSize="10" Background="#16FFFFFF" Foreground="#D9FFFFFF" Style="{StaticResource PillTabButton}" Click="AddQuickAppBtn_Click"/>
+                                </Grid>
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl x:Name="QuickAppsControl">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Columns="4"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#12FFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" CornerRadius="9" Padding="6,5" Margin="3" Cursor="Hand"
+                                                        MouseLeftButtonUp="QuickAppCard_Click"
+                                                        MouseRightButtonUp="QuickAppCard_RightClick"
+                                                        Tag="{Binding Id}" ToolTip="{Binding ExecutablePath}">
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding IconGlyph}" FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding Name}" Foreground="#EBFFFFFF" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="82" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
                     </Grid>
 
-                    <!-- 内容区 B：剪贴板历史记录 -->
+                    <!-- Tab 2：剪贴板历史（实时搜索 + 图片离线 OCR + 置顶） -->
                     <Grid x:Name="ClipboardPanel" Grid.Row="1" Visibility="Collapsed">
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <Border Background="#0DFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="14" Padding="8">
+                        <!-- 实时搜索框 -->
+                        <Border Background="#12FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1" CornerRadius="9" Padding="8,4" Margin="0,0,0,7">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="🔍" Foreground="#73FFFFFF" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBox x:Name="ClipSearchBox" Grid.Column="1" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="#38BDF8" FontSize="11.5" VerticalContentAlignment="Center" TextChanged="ClipSearchBox_TextChanged"/>
+                                <TextBlock x:Name="ClipSearchPlaceholder" Grid.Column="1" Text="搜索剪贴板历史记录..." Foreground="#4DFFFFFF" FontSize="11" IsHitTestVisible="False" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Row="1" Background="#0DFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="12" Padding="7">
                             <Grid>
                                 <StackPanel x:Name="ClipEmptyHint" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <TextBlock Text="📋 暂无复制记录" Foreground="#B8FFFFFF" FontSize="12" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="任意位置按 Ctrl+C 复制后将自动记录并提示" Foreground="#59FFFFFF" FontSize="10" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                    <TextBlock Text="📋 暂无匹配的复制记录" Foreground="#B8FFFFFF" FontSize="12" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="支持文本、图片原图还原、离线 OCR 识字与 📌 置顶" Foreground="#59FFFFFF" FontSize="10" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                                 </StackPanel>
 
                                 <ScrollViewer x:Name="ClipScroll" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
@@ -310,6 +363,7 @@
                                                             <ColumnDefinition Width="Auto"/>
                                                             <ColumnDefinition Width="Auto"/>
                                                             <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
                                                             <ColumnDefinition Width="Auto"/>
                                                             <ColumnDefinition Width="Auto"/>
                                                             <ColumnDefinition Width="Auto"/>
@@ -331,9 +385,21 @@
                                                             <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
                                                         </Border>
                                                         <TextBlock Grid.Column="2" Text="{Binding Preview}" Foreground="#F0FFFFFF" FontSize="11.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Content}"/>
-                                                        <TextBlock Grid.Column="3" Text="{Binding TimeLabel}" Foreground="#59FFFFFF" FontSize="9.5" Margin="6,0,4,0" VerticalAlignment="Center"/>
-                                                        <Button Grid.Column="4" Content="{Binding PinIcon}" Foreground="{Binding PinForeground}" Width="20" Height="20" FontSize="10" Style="{StaticResource IconCircleButton}" Click="PinClipItem_Click" Tag="{Binding Id}" ToolTip="置顶 / 取消置顶"/>
-                                                        <Button Grid.Column="5" Content="×" Width="18" Height="18" FontSize="10" Style="{StaticResource IconCircleButton}" Click="RemoveClipItem_Click" Tag="{Binding Id}" ToolTip="删除"/>
+                                                        <Button Grid.Column="3" Content="识字" Padding="6,2" FontSize="9.5" Margin="6,0,4,0" Background="#2438BDF8" Foreground="#7DD3FC" Click="OcrClipItem_Click" Tag="{Binding Id}" ToolTip="Windows 离线 OCR 识别图片文字">
+                                                            <Button.Style>
+                                                                <Style TargetType="Button" BasedOn="{StaticResource PillTabButton}">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding HasImage}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Button.Style>
+                                                        </Button>
+                                                        <TextBlock Grid.Column="4" Text="{Binding TimeLabel}" Foreground="#59FFFFFF" FontSize="9.5" Margin="4,0,4,0" VerticalAlignment="Center"/>
+                                                        <Button Grid.Column="5" Content="{Binding PinIcon}" Foreground="{Binding PinForeground}" Width="20" Height="20" FontSize="10" Style="{StaticResource IconCircleButton}" Click="PinClipItem_Click" Tag="{Binding Id}" ToolTip="置顶 / 取消置顶"/>
+                                                        <Button Grid.Column="6" Content="×" Width="18" Height="18" FontSize="10" Style="{StaticResource IconCircleButton}" Click="RemoveClipItem_Click" Tag="{Binding Id}" ToolTip="删除"/>
                                                     </Grid>
                                                 </Border>
                                             </DataTemplate>
@@ -343,24 +409,24 @@
                             </Grid>
                         </Border>
 
-                        <Grid Grid.Row="1" Margin="2,6,2,0">
-                            <TextBlock Text="点击复用（支持图片原图），置顶项重启自动保留" Foreground="#59FFFFFF" FontSize="10" VerticalAlignment="Center"/>
+                        <Grid Grid.Row="2" Margin="2,6,2,0">
+                            <TextBlock Text="点击复用（支持图片原图与离线 OCR），置顶项永久保留" Foreground="#59FFFFFF" FontSize="10" VerticalAlignment="Center"/>
                             <Button Content="清空未置顶" HorizontalAlignment="Right" Style="{StaticResource PillTabButton}" Background="#14FFFFFF" Click="ClearClipBtn_Click"/>
                         </Grid>
                     </Grid>
 
-                    <!-- 内容区 C：文件暂存区 (File Shelf) -->
+                    <!-- Tab 3：文件中转站（自动监听浏览器下载 + 拖入/拖出 + 一键 ZIP + OCR） -->
                     <Grid x:Name="ShelfPanel" Grid.Row="1" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <Border x:Name="DropZoneBorder" Background="#0DFFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="14" Padding="10">
+                        <Border x:Name="DropZoneBorder" Background="#0DFFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="12" Padding="9">
                             <Grid>
                                 <StackPanel x:Name="ShelfEmptyHint" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <TextBlock Text="☁ 拖放任意文件到这里暂存" Foreground="#B8FFFFFF" FontSize="12" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="点击文件卡片可立即打开" Foreground="#59FFFFFF" FontSize="10" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                    <TextBlock Text="☁ 拖放文件到这里，或等待浏览器下载自动收入" Foreground="#B8FFFFFF" FontSize="12" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="按住文件卡片可直接拖出到微信 / 飞书 / 桌面，支持一键打包 ZIP" Foreground="#59FFFFFF" FontSize="10" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                                 </StackPanel>
 
                                 <ScrollViewer x:Name="ShelfScroll" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
@@ -388,6 +454,18 @@
                                                                 <TextBlock Text="{Binding Extension}" Foreground="{Binding BadgeForeground}" FontSize="9" FontWeight="Bold"/>
                                                             </Border>
                                                             <Button Content="×" Width="16" Height="16" FontSize="10" DockPanel.Dock="Right" HorizontalAlignment="Right" Style="{StaticResource IconCircleButton}" Click="RemoveShelfItem_Click" Tag="{Binding Id}"/>
+                                                            <Button Content="OCR" Padding="5,1" FontSize="8.5" Margin="0,0,4,0" DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#2438BDF8" Foreground="#7DD3FC" Click="OcrShelfItem_Click" Tag="{Binding FilePath}" ToolTip="离线提取图片文字">
+                                                                <Button.Style>
+                                                                    <Style TargetType="Button" BasedOn="{StaticResource PillTabButton}">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsImageFile}" Value="True">
+                                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Button.Style>
+                                                            </Button>
                                                         </DockPanel>
                                                         <TextBlock Grid.Row="1" Text="{Binding FileName}" Foreground="#F0FFFFFF" FontSize="11" FontWeight="Medium" TextTrimming="CharacterEllipsis" Margin="0,5,0,0" ToolTip="{Binding FileName}"/>
                                                         <TextBlock Grid.Row="2" Text="{Binding SizeText}" Foreground="#66FFFFFF" FontSize="9" Margin="0,2,0,0"/>
@@ -400,29 +478,148 @@
                             </Grid>
                         </Border>
 
-                        <Grid Grid.Row="1" Margin="2,8,2,0">
-                            <TextBlock Text="单击打开，按住可直接拖出到微信/浏览器/桌面" Foreground="#59FFFFFF" FontSize="10" VerticalAlignment="Center"/>
-                            <Button Content="清空暂存区" HorizontalAlignment="Right" Style="{StaticResource PillTabButton}" Background="#14FFFFFF" Click="ClearShelfBtn_Click"/>
+                        <Grid Grid.Row="1" Margin="2,7,2,0">
+                            <TextBlock Text="单击打开，按住拖出；已自动监听「下载」目录" Foreground="#59FFFFFF" FontSize="10" VerticalAlignment="Center"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="📦 打包 ZIP" Padding="9,3" Margin="0,0,6,0" Background="#246366F1" Foreground="#C7D2FE" Style="{StaticResource PillTabButton}" Click="PackZipBtn_Click"/>
+                                <Button Content="清空" Padding="9,3" Background="#14FFFFFF" Style="{StaticResource PillTabButton}" Click="ClearShelfBtn_Click"/>
+                            </StackPanel>
                         </Grid>
                     </Grid>
 
-                    <!-- 内容区 D：专注番茄钟 -->
-                    <Grid x:Name="TimerPanel" Grid.Row="1" Visibility="Collapsed" Margin="8,4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="🍅 番茄专注计时" Foreground="#FDBA74" FontSize="11" FontWeight="SemiBold"/>
-                            <TextBlock x:Name="TimerBigText" Text="25:00" Foreground="White" FontSize="36" FontWeight="Bold" Margin="0,2,0,0"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="TimerToggleBtn" Content="开始专注" Padding="16,8" Background="#F97316" Foreground="White" Style="{StaticResource PillTabButton}" Click="TimerToggleBtn_Click"/>
-                            <Button Content="↺" Margin="8,0,0,0" Background="#1AFFFFFF" Style="{StaticResource IconCircleButton}" Click="TimerResetBtn_Click" ToolTip="重置"/>
-                        </StackPanel>
+                    <!-- Tab 4：系统概览（番茄钟 + 内存占用排行 + 本机 TCP 端口速查） -->
+                    <Grid x:Name="SystemPanel" Grid.Row="1" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- 顶部：内嵌番茄钟条 -->
+                        <Border Background="#10FFFFFF" BorderBrush="#16FFFFFF" BorderThickness="1" CornerRadius="11" Padding="12,6" Margin="0,0,0,8">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="🍅 番茄专注" Foreground="#FDBA74" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <TextBlock x:Name="TimerBigText" Text="25:00" Foreground="White" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button x:Name="TimerToggleBtn" Content="开始专注" Padding="12,4" Background="#F97316" Foreground="White" Style="{StaticResource PillTabButton}" Click="TimerToggleBtn_Click"/>
+                                    <Button Content="↺" Width="24" Height="24" Margin="6,0,0,0" Background="#1AFFFFFF" Style="{StaticResource IconCircleButton}" Click="TimerResetBtn_Click" ToolTip="重置"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- 下方双栏：左=内存排行，右=TCP 监听端口 -->
+                        <Grid Grid.Row="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- 左栏：内存排行 -->
+                            <Border Grid.Column="0" Background="#0DFFFFFF" BorderBrush="#16FFFFFF" BorderThickness="1" CornerRadius="11" Padding="9,7">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid Margin="0,0,0,5">
+                                        <TextBlock Text="🧠 内存占用 Top 应用" Foreground="#A5B4FC" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Button Content="↻" Width="18" Height="18" FontSize="10" HorizontalAlignment="Right" Style="{StaticResource IconCircleButton}" Click="RefreshInsightsBtn_Click" ToolTip="立即刷新"/>
+                                    </Grid>
+                                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl x:Name="MemRankingControl">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,2">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding DisplayName}" Foreground="#E6FFFFFF" FontSize="10.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding MemoryLabel}" Foreground="#7DD3FC" FontSize="10" Margin="6,0,4,0" VerticalAlignment="Center"/>
+                                                        <Button Grid.Column="2" Content="×" Width="16" Height="16" FontSize="9" Style="{StaticResource IconCircleButton}" Click="KillProcessBtn_Click" Tag="{Binding ProcessName}" ToolTip="结束进程"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Border>
+
+                            <!-- 右栏：本机监听 TCP 端口 -->
+                            <Border Grid.Column="2" Background="#0DFFFFFF" BorderBrush="#16FFFFFF" BorderThickness="1" CornerRadius="11" Padding="9,7">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid Margin="0,0,0,5">
+                                        <TextBlock Text="🔌 本机 TCP 监听端口" Foreground="#6EE7B7" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Button Content="↻" Width="18" Height="18" FontSize="10" HorizontalAlignment="Right" Style="{StaticResource IconCircleButton}" Click="RefreshInsightsBtn_Click" ToolTip="立即刷新"/>
+                                    </Grid>
+                                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl x:Name="TcpPortsControl">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,2">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Background="#2034D399" CornerRadius="4" Padding="5,1" Margin="0,0,6,0">
+                                                            <TextBlock Text="{Binding PortLabel}" Foreground="#6EE7B7" FontSize="10" FontWeight="SemiBold"/>
+                                                        </Border>
+                                                        <TextBlock Grid.Column="1" Text="{Binding ProcessName}" Foreground="#CCFFFFFF" FontSize="10.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Border>
+                        </Grid>
                     </Grid>
+
+                    <!-- Tab 5：快捷便签（5 份多草稿本地自动保存） -->
+                    <Grid x:Name="NotesPanel" Grid.Row="1" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <Grid Margin="0,0,0,7">
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="DraftBtn0" Content="草稿 1" Padding="8,3" Margin="0,0,4,0" Style="{StaticResource PillTabButton}" Click="DraftBtn_Click" Tag="0"/>
+                                <Button x:Name="DraftBtn1" Content="草稿 2" Padding="8,3" Margin="0,0,4,0" Style="{StaticResource PillTabButton}" Click="DraftBtn_Click" Tag="1"/>
+                                <Button x:Name="DraftBtn2" Content="草稿 3" Padding="8,3" Margin="0,0,4,0" Style="{StaticResource PillTabButton}" Click="DraftBtn_Click" Tag="2"/>
+                                <Button x:Name="DraftBtn3" Content="草稿 4" Padding="8,3" Margin="0,0,4,0" Style="{StaticResource PillTabButton}" Click="DraftBtn_Click" Tag="3"/>
+                                <Button x:Name="DraftBtn4" Content="草稿 5" Padding="8,3" Style="{StaticResource PillTabButton}" Click="DraftBtn_Click" Tag="4"/>
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="复制全文" Padding="8,3" Margin="0,0,5,0" Background="#16FFFFFF" Foreground="#D9FFFFFF" Style="{StaticResource PillTabButton}" Click="CopyNoteBtn_Click"/>
+                                <Button Content="清空" Padding="8,3" Background="#12FFFFFF" Style="{StaticResource PillTabButton}" Click="ClearNoteBtn_Click"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Grid.Row="1" Background="#0DFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1" CornerRadius="12" Padding="10,8">
+                            <TextBox x:Name="NoteEditorBox"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Foreground="#F2FFFFFF"
+                                     CaretBrush="#38BDF8"
+                                     FontSize="12"
+                                     AcceptsReturn="True"
+                                     TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto"
+                                     TextChanged="NoteEditorBox_TextChanged"/>
+                        </Border>
+                    </Grid>
+
                     <!-- 底部迷你系统状态与麦克风静音栏 -->
-                    <Border Grid.Row="2" Margin="0,10,0,0" Padding="10,5" Background="#0DFFFFFF" BorderBrush="#12FFFFFF" BorderThickness="1" CornerRadius="10">
+                    <Border Grid.Row="2" Margin="0,9,0,0" Padding="10,5" Background="#0DFFFFFF" BorderBrush="#12FFFFFF" BorderThickness="1" CornerRadius="10">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
