@@ -181,6 +181,24 @@ public partial class MainWindow : Window
         _eqTimer.Start();
         _insightsTimer.Start();
         _ = PollSystemAsync();
+
+        if (_settings.AutoCheckUpdatesOnStartup)
+        {
+            _ = StartupSilentUpdateCheckAsync();
+        }
+    }
+
+    private async Task StartupSilentUpdateCheckAsync()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(6));
+        var result = await UpdateService.CheckForUpdateAsync();
+        if (result.Success && result.HasUpdate)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                ShowToast("↑", "发现新版", $"v{result.LatestVersion} · 右键更新", isAccentBlue: true, durationSeconds: 3.6);
+            });
+        }
     }
 
     private void RegisterConfiguredHotKeys()
@@ -1038,6 +1056,23 @@ public partial class MainWindow : Window
         }
     }
 
+    // 顶部细条未展开时，直接滚动鼠标滚轮即可调节系统音量
+    private void IslandBorder_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (_isExpanded) return;
+        e.Handled = true;
+        _hoverExpandTimer.Stop();
+        _suppressHoverUntilUtc = DateTime.UtcNow.AddMilliseconds(450);
+
+        var current = _lastVolume ?? NativeInterop.ReadAudioStatus().VolumePercent;
+        var step = e.Delta > 0 ? 4 : -4;
+        var next = Math.Clamp(current + step, 0, 100);
+        _lastVolume = next;
+        _lastMuted = next == 0;
+        NativeInterop.WriteSystemVolume(next);
+        ShowHud(next == 0 ? "🔇" : "🔊", next, HudStyle.Volume);
+    }
+
     // 右键菜单事件（精简版）
     private void MenuToggleExpand_Click(object sender, RoutedEventArgs e) => SetExpanded(!_isExpanded);
     private void MenuOpenSettings_Click(object sender, RoutedEventArgs e) { e.Handled = true; OpenSettingsWindow(); }
@@ -1089,12 +1124,14 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog() == true)
         {
             var name = Path.GetFileNameWithoutExtension(dlg.FileName);
-            _quickApps.Add(new QuickAppItem
+            var item = new QuickAppItem
             {
                 Name = name,
                 ExecutablePath = dlg.FileName,
-                IconGlyph = "🚀"
-            });
+                IconGlyph = "🚀",
+                AppIcon = QuickLaunchService.ExtractIcon(dlg.FileName)
+            };
+            _quickApps.Add(item);
             QuickLaunchService.Save(_quickApps);
         }
     }
@@ -1292,7 +1329,38 @@ public partial class MainWindow : Window
         NoteEditorBox.Text = string.Empty;
     }
 
-    // 麦克风与网速
+    // 底部快捷工具：一键截图、屏幕吸管取色、麦克风静音
+    private void ScreenshotBtn_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        SetExpanded(false);
+        _ = Task.Run(() =>
+        {
+            try { Process.Start(new ProcessStartInfo("ms-screenclip:") { UseShellExecute = true }); }
+            catch { }
+        });
+    }
+
+    private void ColorPickerBtn_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        SetExpanded(false);
+        var picker = new ColorPickerOverlayWindow(hex =>
+        {
+            try
+            {
+                Clipboard.SetText(hex);
+                if (_settings.ShowCopyToast)
+                {
+                    ShowToast("✓", "已复制", string.Empty, isAccentBlue: false, durationSeconds: 1.3);
+                }
+            }
+            catch { }
+        });
+        picker.Show();
+        picker.Activate();
+    }
+
     private void MicMuteBtn_Click(object sender, RoutedEventArgs e)
     {
         var next = NativeInterop.ToggleMicMute();

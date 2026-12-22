@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Color = System.Windows.Media.Color;
@@ -47,6 +48,12 @@ public sealed class QuickAppItem
     public string Name { get; set; } = string.Empty;
     public string ExecutablePath { get; set; } = string.Empty;
     public string IconGlyph { get; set; } = "🚀";
+
+    [JsonIgnore]
+    public ImageSource? AppIcon { get; set; }
+
+    [JsonIgnore]
+    public bool HasAppIcon => AppIcon != null;
 }
 
 public sealed class ProcessMemoryItem

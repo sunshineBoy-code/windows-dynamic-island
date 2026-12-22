@@ -25,6 +25,7 @@ public sealed class AppSettings
     public bool ShowCopyToast { get; set; } = true;
     public bool ShowSystemHud { get; set; } = true;
     public bool ShowAudioDeviceToast { get; set; } = true;
+    public bool AutoCheckUpdatesOnStartup { get; set; } = true;
 
     public static (uint Modifiers, uint VirtualKey, bool Enabled) ParseHotKey(string preset) => preset switch
     {

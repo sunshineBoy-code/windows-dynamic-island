@@ -104,6 +104,7 @@ public partial class SettingsWindow : Window
         ShowCopyToastCheck.IsChecked = _settings.ShowCopyToast;
         ShowSystemHudCheck.IsChecked = _settings.ShowSystemHud;
         ShowAudioDeviceCheck.IsChecked = _settings.ShowAudioDeviceToast;
+        AutoCheckUpdatesCheck.IsChecked = _settings.AutoCheckUpdatesOnStartup;
 
         _initializing = false;
     }
@@ -221,6 +222,7 @@ public partial class SettingsWindow : Window
         _settings.ShowCopyToast = ShowCopyToastCheck.IsChecked == true;
         _settings.ShowSystemHud = ShowSystemHudCheck.IsChecked == true;
         _settings.ShowAudioDeviceToast = ShowAudioDeviceCheck.IsChecked == true;
+        _settings.AutoCheckUpdatesOnStartup = AutoCheckUpdatesCheck.IsChecked == true;
 
         SettingsService.Save(_settings);
         _onApply(_settings);
@@ -259,6 +261,7 @@ public partial class SettingsWindow : Window
         _settings.ShowCopyToast = defaults.ShowCopyToast;
         _settings.ShowSystemHud = defaults.ShowSystemHud;
         _settings.ShowAudioDeviceToast = defaults.ShowAudioDeviceToast;
+        _settings.AutoCheckUpdatesOnStartup = defaults.AutoCheckUpdatesOnStartup;
 
         LoadFromSettings();
         SettingsService.Save(_settings);

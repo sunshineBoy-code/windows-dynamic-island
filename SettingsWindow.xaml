@@ -350,7 +350,14 @@
                                         </StackPanel>
                                         <CheckBox x:Name="ShowAudioDeviceCheck" HorizontalAlignment="Right" Style="{StaticResource PilluxSwitch}" Checked="SettingControl_Changed" Unchecked="SettingControl_Changed"/>
                                     </Grid>
-                                    <TextBlock Text="提示：其余复制提示与音量/亮度 HUD 开关可在「外观与预览」页一键切换。" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="10.5"/>
+                                    <Grid Margin="0,0,0,12">
+                                        <StackPanel>
+                                            <TextBlock Text="启动时自动静默检查更新" Style="{StaticResource RowLabel}"/>
+                                            <TextBlock Text="发现新版本时仅在顶部轻闪蓝色胶囊提醒，绝不弹窗打扰" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="10.5" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                        <CheckBox x:Name="AutoCheckUpdatesCheck" HorizontalAlignment="Right" Style="{StaticResource PilluxSwitch}" Checked="SettingControl_Changed" Unchecked="SettingControl_Changed"/>
+                                    </Grid>
+                                    <TextBlock Text="提示：鼠标悬停顶部细条直接拨动滚轮即可快速调节系统音量。" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="10.5"/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>

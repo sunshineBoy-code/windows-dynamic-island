@@ -18,7 +18,7 @@
         Loaded="Window_Loaded">
 
     <Grid Background="Transparent">
-        <!-- 顶部隐形扩展触发热区（高度14px，鼠标轻推屏幕顶部中央即可轻松唤醒） -->
+        <!-- 顶部隐形扩展触发热区（高度14px，鼠标轻推屏幕顶部中央即可轻松唤醒，支持直接滚轮调音量） -->
         <Border x:Name="TopTriggerZone"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
@@ -28,7 +28,8 @@
                 Cursor="Hand"
                 MouseEnter="IslandBorder_MouseEnter"
                 MouseLeave="IslandBorder_MouseLeave"
-                MouseLeftButtonUp="IslandBorder_MouseLeftButtonUp"/>
+                MouseLeftButtonUp="IslandBorder_MouseLeftButtonUp"
+                PreviewMouseWheel="IslandBorder_PreviewMouseWheel"/>
 
         <!-- Pillux 主体胶囊（默认 Apple 冰川白磨砂玻璃，支持 4 套 macOS 主题动态切换） -->
         <Border x:Name="IslandBorder"
@@ -45,7 +46,8 @@
                 Cursor="Hand"
                 MouseEnter="IslandBorder_MouseEnter"
                 MouseLeave="IslandBorder_MouseLeave"
-                MouseLeftButtonUp="IslandBorder_MouseLeftButtonUp">
+                MouseLeftButtonUp="IslandBorder_MouseLeftButtonUp"
+                PreviewMouseWheel="IslandBorder_PreviewMouseWheel">
             <!-- 精简清爽的 5 项右键菜单 -->
             <Border.ContextMenu>
                 <ContextMenu>
@@ -280,8 +282,31 @@
                                                         MouseRightButtonUp="QuickAppCard_RightClick"
                                                         Tag="{Binding Id}" ToolTip="{Binding ExecutablePath}">
                                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding IconGlyph}" FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="82" VerticalAlignment="Center"/>
+                                                        <Image Source="{Binding AppIcon}" Width="16" Height="16" Margin="0,0,5,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality">
+                                                            <Image.Style>
+                                                                <Style TargetType="Image">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding HasAppIcon}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Image.Style>
+                                                        </Image>
+                                                        <TextBlock Text="{Binding IconGlyph}" FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding HasAppIcon}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="78" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </Border>
                                             </DataTemplate>
@@ -578,7 +603,11 @@
                                 <TextBlock x:Name="CpuRamText" Text="CPU 0% · RAM 0%" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="10.5"/>
                             </StackPanel>
 
-                            <Button x:Name="MicMuteBtn" Grid.Column="1" Content="🎤 麦克风" FontSize="10.5" Padding="9,3" Background="{DynamicResource ThemeControlBgBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" Style="{StaticResource PillTabButton}" Click="MicMuteBtn_Click" ToolTip="一键切换麦克风静音"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="✂ 截图" FontSize="10.5" Padding="8,3" Margin="0,0,5,0" Background="{DynamicResource ThemeControlBgBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" Style="{StaticResource PillTabButton}" Click="ScreenshotBtn_Click" ToolTip="一键区域截图"/>
+                                <Button Content="🎨 取色" FontSize="10.5" Padding="8,3" Margin="0,0,5,0" Background="{DynamicResource ThemeControlBgBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" Style="{StaticResource PillTabButton}" Click="ColorPickerBtn_Click" ToolTip="屏幕吸管取色并复制 #HEX"/>
+                                <Button x:Name="MicMuteBtn" Content="🎤 麦克风" FontSize="10.5" Padding="9,3" Background="{DynamicResource ThemeControlBgBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" Style="{StaticResource PillTabButton}" Click="MicMuteBtn_Click" ToolTip="一键切换麦克风静音"/>
+                            </StackPanel>
                         </Grid>
                     </Border>
                 </Grid>
