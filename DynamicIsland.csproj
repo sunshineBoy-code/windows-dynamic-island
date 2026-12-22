@@ -10,7 +10,7 @@
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <AssemblyName>Pillux</AssemblyName>
     <RootNamespace>DynamicIsland</RootNamespace>
-    <Version>3.1.0</Version>
+    <Version>3.2.0</Version>
     <Authors>Pillux</Authors>
     <Product>Pillux</Product>
     <PublishSingleFile>true</PublishSingleFile>

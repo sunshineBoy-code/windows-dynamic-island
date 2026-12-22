@@ -89,10 +89,18 @@ public static class NativeInterop
         return trimmedCount;
     }
 
+    // 仅用于全屏 QUNS_BUSY 判定（包含微信/QQ 截图遮罩）
     private static readonly HashSet<string> ScreenshotAndOverlayProcesses = new(StringComparer.OrdinalIgnoreCase)
     {
         "ScreenClippingHost", "SnippingTool", "Snipaste", "PixPin", "ShareX",
-        "WeChat", "Weixin", "QQ", "FSCapture", "Greenshot", "Flameshot", "Pillux"
+        "WeChat", "Weixin", "QQ", "FSCapture", "Greenshot", "Flameshot"
+    };
+
+    // 仅用于防止展开态收起的纯截图工具进程（绝不包含 Pillux 自身或常规聊天窗口）
+    private static readonly HashSet<string> DedicatedScreenshotProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ScreenClippingHost", "SnippingTool", "Snipaste", "PixPin", "ShareX",
+        "FSCapture", "Greenshot", "Flameshot"
     };
 
     [DllImport("user32.dll", SetLastError = true)]
@@ -161,6 +169,16 @@ public static class NativeInterop
 
     public static bool IsForegroundScreenshotTool()
     {
+        return IsForegroundProcessIn(ScreenshotAndOverlayProcesses);
+    }
+
+    public static bool IsForegroundDedicatedScreenshotTool()
+    {
+        return IsForegroundProcessIn(DedicatedScreenshotProcesses);
+    }
+
+    private static bool IsForegroundProcessIn(HashSet<string> set)
+    {
         try
         {
             var fg = GetForegroundWindow();
@@ -168,7 +186,7 @@ public static class NativeInterop
             GetWindowThreadProcessId(fg, out var pid);
             if (pid == 0) return false;
             using var proc = Process.GetProcessById((int)pid);
-            return ScreenshotAndOverlayProcesses.Contains(proc.ProcessName);
+            return set.Contains(proc.ProcessName);
         }
         catch
         {

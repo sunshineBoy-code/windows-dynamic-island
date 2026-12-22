@@ -37,7 +37,7 @@ jobs:
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          if ([string]::IsNullOrWhiteSpace($tag) -or $tag -eq "main") { $tag = "v2.5.0" }
+          if ([string]::IsNullOrWhiteSpace($tag) -or $tag -eq "main") { $tag = "v3.2.0" }
           $ver = $tag.TrimStart("v", "V")
 
           Copy-Item "./publish/Pillux.exe" "./publish/Pillux-Portable-$tag-win-x64.exe"
@@ -54,13 +54,13 @@ jobs:
         with:
           name: "Pillux ${{ github.ref_name }}"
           body: |
-            ## Pillux v3.1.0 性能封顶 & 细节满配版
-            - **剪贴板预览图内存直降 90%+**：右侧预览窗按 640px 高清缩放解码，仅点击「📋 复制内容」时才读取原图写入剪贴板，彻底杜绝大图预览涨内存。
-            - **应用/进程图标全局缓存**：进程内存排行与快捷启动共享路径级图标缓存，刷新系统页 0 重复磁盘 IO 与 GDI 开销。
-            - **AI 会话日志增量解析**：基于文件修改时间与长度缓存解析结果，无新输出时零文件读取与 JSON 解析。
-            - **AI 活跃顶部细条呼吸微光**：当 Antigravity / Claude Code / Codex 在后台运行时，收起后的顶部细条自动亮起蓝绿呼吸微光，不用展开即可一眼感知 AI 状态。
-            - **系统概览实时 CPU 折线图**：左栏新增最近 24 点平滑实时 CPU 动态波动折线。
-            - **剪贴板图片一键转存中转站**：预览窗右上角新增 `📥` 按钮，截完图一键转入中转站直接拖进微信/飞书或打包 ZIP。
+            ## Pillux v3.2.0 实时 AI 会话深度重构 & 自动收起修复
+            - **修复灵动岛无法自动隐藏/收起**：拆分全屏截图遮罩白名单与防收起专用截图进程，彻底移除 `Pillux` 自身及微信/QQ 对自动收起定时器的误拦截，移开鼠标即顺滑自动收起。
+            - **实时 AI 会话监控全面升级（对标 NotchIsland 视觉）**：
+              - 顶部新增高亮「✦ 实时会话」胶囊、活跃会话与缓存率徽章，以及「◫ 全宽阅读」分栏切换。
+              - 左栏升级为当前任务详情卡片：展示项目/模型名、实时计时、任务标题、Token 与缓存命中率、**任务进度条（x/y）与带状态图标的步骤清单**，底部支持多会话快速切换胶囊。
+              - 右栏升级为「本轮改动文件数 + 绿点文件胶囊」、可点击展开/收起的 **「🧠 最新思考过程」** 折叠面板、按轮次聚合的工具调用时间线及暗色品牌星芒水印。
+            - **AI 会话日志深度解析**：深度支持 Antigravity `transcript.jsonl`（兼容 Claude Code / Codex JSONL），自动提取模型名、思考过程、步骤清单、Token/缓存占比与改动文件列表。
           files: |
             ./dist-installer/Pillux-Setup-*.exe
             ./publish/Pillux-Portable-*-win-x64.exe

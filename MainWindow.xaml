@@ -297,110 +297,313 @@
                             </ScrollViewer>
                         </Grid>
 
-                        <!-- 页面 2：多 AI 编程助手实时会话监控（图 2） -->
+                        <!-- 页面 2：多 AI 编程助手实时会话监控（对标 NotchIsland 实时会话视图） -->
                         <Grid x:Name="AiPanel" Visibility="Collapsed">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
 
+                            <!-- 顶部子栏：实时会话胶囊 + 活跃统计 + 全宽阅读 / 切回窗口 / 刷新 -->
                             <Grid Margin="0,0,0,8">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Border Background="{DynamicResource ThemeBadgeBgBrush}" CornerRadius="10" Padding="9,3" Margin="0,0,6,0">
-                                        <TextBlock Text="✦ 实时 AI 会话监控" Foreground="{DynamicResource ThemeBadgeTextBrush}" FontSize="11" FontWeight="SemiBold"/>
+                                    <Border CornerRadius="11" Padding="10,3.5" Margin="0,0,6,0">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop Color="#6366F1" Offset="0"/>
+                                                <GradientStop Color="#3B82F6" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="✦" Foreground="#C4B5FD" FontSize="11" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="实时会话" Foreground="White" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </StackPanel>
                                     </Border>
-                                    <TextBlock Text="支持 Antigravity · Claude Code · Codex · Cursor · Windsurf · VS Code" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="10" VerticalAlignment="Center"/>
+
+                                    <Border Background="{DynamicResource ThemeControlBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="8,3" Margin="0,0,6,0">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="⏱ 会话" Foreground="{DynamicResource ThemeTextSecondaryBrush}" FontSize="10" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                            <Border Background="{DynamicResource ThemeGreenBgBrush}" CornerRadius="6" Padding="5,1">
+                                                <TextBlock x:Name="AiActiveCountText" Text="0 活跃" Foreground="{DynamicResource ThemeGreenTextBrush}" FontSize="9.5" FontWeight="Bold"/>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border x:Name="AiTopCachePill" Background="{DynamicResource ThemeControlBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="8,3" Visibility="Collapsed">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Ellipse Width="5" Height="5" Fill="#38BDF8" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="AiTopCacheText" Text="" Foreground="{DynamicResource ThemeTextSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Border>
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button Content="↗ 切回窗口" Padding="9,3" FontSize="10.5" Margin="0,0,5,0" Background="{DynamicResource ThemeControlBgBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" Style="{StaticResource PillTabButton}" Click="FocusAiWindowBtn_Click"/>
-                                    <Button Content="↻" Width="24" Height="24" FontSize="11" Background="{DynamicResource ThemeControlBgBrush}" Style="{StaticResource IconCircleButton}" Click="RefreshAiBtn_Click" ToolTip="刷新会话"/>
+
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button x:Name="AiFullWidthBtn" Content="◫ 全宽阅读" Padding="9,3" FontSize="10" Margin="0,0,5,0" Background="{DynamicResource ThemeControlBgBrush}" Foreground="{DynamicResource ThemeTextSecondaryBrush}" Style="{StaticResource PillTabButton}" Click="AiFullWidthBtn_Click"/>
+                                    <Button Content="↗ 切回窗口" Padding="9,3" FontSize="10" Margin="0,0,5,0" Background="{DynamicResource ThemeControlBgBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" Style="{StaticResource PillTabButton}" Click="FocusAiWindowBtn_Click"/>
+                                    <Button Content="↻" Width="23" Height="23" FontSize="11" Background="{DynamicResource ThemeControlBgBrush}" Style="{StaticResource IconCircleButton}" Click="RefreshAiBtn_Click" ToolTip="刷新会话"/>
                                 </StackPanel>
                             </Grid>
 
                             <Grid Grid.Row="1">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="225"/>
-                                    <ColumnDefinition Width="10"/>
+                                    <ColumnDefinition x:Name="AiLeftCol" Width="232"/>
+                                    <ColumnDefinition x:Name="AiGapCol" Width="10"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
 
-                                <!-- 左栏：检测到的 AI 会话列表 -->
-                                <Border Grid.Column="0" Background="{DynamicResource ThemeCardBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="13" Padding="8">
+                                <!-- 左栏：当前任务详情卡片 + 进度条/步骤清单 + 底部多会话切换胶囊 -->
+                                <Border x:Name="AiLeftCard" Grid.Column="0" Background="{DynamicResource ThemeCardBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="11,10">
                                     <Grid>
                                         <TextBlock x:Name="AiEmptyLeftHint" Text="未检测到活跃 AI 助手" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
-                                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                            <ItemsControl x:Name="AiSessionsControl">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Border Background="{DynamicResource ThemeControlBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="9,7" Margin="0,0,0,6" Cursor="Hand"
-                                                                MouseLeftButtonUp="AiSessionCard_Click" Tag="{Binding}">
-                                                            <StackPanel>
-                                                                <Grid>
-                                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                                        <Ellipse Width="7" Height="7" Fill="#34C759" Margin="0,0,6,0"/>
-                                                                        <TextBlock Text="{Binding Provider}" Foreground="{DynamicResource ThemeBadgeTextBrush}" FontSize="11" FontWeight="SemiBold"/>
-                                                                    </StackPanel>
-                                                                    <TextBlock Text="{Binding StatusLabel}" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="9.5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                                                </Grid>
-                                                                <TextBlock Text="{Binding Title}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" FontSize="11" FontWeight="Medium" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
-                                                            </StackPanel>
+
+                                        <Grid x:Name="AiLeftDetailGrid">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="*"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+
+                                            <!-- 状态头：AI 图标 + 进行中 + 项目·模型 + 耗时 -->
+                                            <Grid Margin="0,0,0,7">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <Border Width="28" Height="28" CornerRadius="8" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                    <Border.Background>
+                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                            <GradientStop Color="#1E3A5F" Offset="0"/>
+                                                            <GradientStop Color="#172554" Offset="1"/>
+                                                        </LinearGradientBrush>
+                                                    </Border.Background>
+                                                    <TextBlock Text="✦" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <TextBlock.Foreground>
+                                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                <GradientStop Color="#38BDF8" Offset="0"/>
+                                                                <GradientStop Color="#818CF8" Offset="0.5"/>
+                                                                <GradientStop Color="#34D399" Offset="1"/>
+                                                            </LinearGradientBrush>
+                                                        </TextBlock.Foreground>
+                                                    </TextBlock>
+                                                </Border>
+
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="AiStatusText" Text="进行中" Foreground="#38BDF8" FontSize="11.5" FontWeight="Bold"/>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                                                        <Ellipse x:Name="AiSubtitleDot" Width="5" Height="5" Fill="#38BDF8" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                                        <TextBlock x:Name="AiSubtitleText" Text="Antigravity · Gemini" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="9.5" TextTrimming="CharacterEllipsis" MaxWidth="112"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+
+                                                <TextBlock x:Name="AiDetailElapsedText" Grid.Column="2" Text="⏱ 00:00" Foreground="#38BDF8" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Top" Margin="4,1,0,0"/>
+                                            </Grid>
+
+                                            <!-- 任务主标题 -->
+                                            <TextBlock x:Name="AiDetailTitleText" Grid.Row="1" Text="等待 AI 任务开始..." Foreground="{DynamicResource ThemeTextPrimaryBrush}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" MaxHeight="36" TextTrimming="CharacterEllipsis" LineHeight="17" Margin="0,0,0,6"/>
+
+                                            <!-- Token/缓存胶囊 + 当前动作 -->
+                                            <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,7">
+                                                <Border x:Name="AiTokenCacheBadge" Background="{DynamicResource ThemeControlBgBrush}" CornerRadius="6" Padding="6,2" Margin="0,0,6,0" Visibility="Collapsed">
+                                                    <TextBlock x:Name="AiTokenCacheText" Text="" Foreground="{DynamicResource ThemeGreenTextBrush}" FontSize="9.5" FontWeight="SemiBold"/>
+                                                </Border>
+                                                <TextBlock x:Name="AiCurrentActionText" Text="" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="9.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+
+                                            <!-- 任务进度条 + 步骤清单 -->
+                                            <Grid Grid.Row="3" Margin="0,0,0,6">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="*"/>
+                                                </Grid.RowDefinitions>
+
+                                                <Grid x:Name="AiProgressRow" Margin="0,0,0,6" Visibility="Collapsed">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border x:Name="AiProgressTrack" Height="4.5" CornerRadius="2.25" Background="{DynamicResource ThemeTrackBgBrush}" VerticalAlignment="Center" ClipToBounds="True">
+                                                        <Border x:Name="AiProgressFill" HorizontalAlignment="Left" Width="0" CornerRadius="2.25">
+                                                            <Border.Background>
+                                                                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                                                    <GradientStop Color="#38BDF8" Offset="0"/>
+                                                                    <GradientStop Color="#6366F1" Offset="1"/>
+                                                                </LinearGradientBrush>
+                                                            </Border.Background>
                                                         </Border>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </ScrollViewer>
+                                                    </Border>
+                                                    <TextBlock x:Name="AiProgressRatioText" Grid.Column="1" Text="0/0" Foreground="{DynamicResource ThemeTextSecondaryBrush}" FontSize="10" FontWeight="Bold" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                </Grid>
+
+                                                <TextBlock x:Name="AiNoChecklistHint" Grid.Row="1" Text="当前会话暂无结构化步骤清单" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+
+                                                <ScrollViewer x:Name="AiChecklistScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                                    <ItemsControl x:Name="AiChecklistControl">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Grid Margin="0,0,0,5">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="15"/>
+                                                                        <ColumnDefinition Width="*"/>
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <TextBlock Text="{Binding StatusGlyph}" Foreground="{Binding GlyphBrush}" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Top" Margin="0,0.5,0,0"/>
+                                                                    <TextBlock Grid.Column="1" Text="{Binding NumberedTitle}" FontSize="10.5" TextWrapping="Wrap" LineHeight="14">
+                                                                        <TextBlock.Style>
+                                                                            <Style TargetType="TextBlock">
+                                                                                <Setter Property="Foreground" Value="{DynamicResource ThemeTextMutedBrush}"/>
+                                                                                <Setter Property="FontWeight" Value="Normal"/>
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding IsInProgress}" Value="True">
+                                                                                        <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
+                                                                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                                    </DataTrigger>
+                                                                                    <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                                                                        <Setter Property="Foreground" Value="{DynamicResource ThemeTextSecondaryBrush}"/>
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </TextBlock.Style>
+                                                                    </TextBlock>
+                                                                </Grid>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </ScrollViewer>
+                                            </Grid>
+
+                                            <!-- 底部多会话快速切换胶囊 -->
+                                            <ScrollViewer Grid.Row="4" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                                                <ItemsControl x:Name="AiSessionsControl">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Orientation="Horizontal"/>
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border CornerRadius="10" Padding="7,3" Margin="0,0,5,0" Cursor="Hand" BorderThickness="1"
+                                                                    MouseLeftButtonUp="AiSessionCard_Click" Tag="{Binding}" ToolTip="{Binding Title}">
+                                                                <Border.Style>
+                                                                    <Style TargetType="Border">
+                                                                        <Setter Property="Background" Value="{DynamicResource ThemeControlBgBrush}"/>
+                                                                        <Setter Property="BorderBrush" Value="{DynamicResource ThemeCardBorderBrush}"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                                <Setter Property="Background" Value="{DynamicResource ThemeBadgeBgBrush}"/>
+                                                                                <Setter Property="BorderBrush" Value="#6038BDF8"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Border.Style>
+                                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <Ellipse Width="5.5" Height="5.5" Fill="{Binding StatusDotBrush}" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                                                    <TextBlock Text="✦" Foreground="#38BDF8" FontSize="9.5" Margin="0,0,3,0" VerticalAlignment="Center"/>
+                                                                    <TextBlock Text="{Binding ShortPillTitle}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" FontSize="9.5" FontWeight="Medium" TextTrimming="CharacterEllipsis" MaxWidth="82" VerticalAlignment="Center"/>
+                                                                </StackPanel>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </ScrollViewer>
+                                        </Grid>
                                     </Grid>
                                 </Border>
 
-                                <!-- 右栏：当前选中会话的改动文件与活动时间线 -->
-                                <Border Grid.Column="2" Background="{DynamicResource ThemeCardBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="13" Padding="11,9">
+                                <!-- 右栏：本轮改动文件条 + 可展开「最新思考过程」 + 工具调用时间线 + 背景水印 -->
+                                <Border Grid.Column="2" Background="{DynamicResource ThemeCardBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="11,9" ClipToBounds="True">
                                     <Grid>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="*"/>
-                                        </Grid.RowDefinitions>
+                                        <!-- 背景品牌星芒水印 -->
+                                        <TextBlock Text="✦" FontSize="155" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.06" IsHitTestVisible="False">
+                                            <TextBlock.Foreground>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                    <GradientStop Color="#38BDF8" Offset="0"/>
+                                                    <GradientStop Color="#F59E0B" Offset="0.5"/>
+                                                    <GradientStop Color="#EF4444" Offset="1"/>
+                                                </LinearGradientBrush>
+                                            </TextBlock.Foreground>
+                                        </TextBlock>
 
-                                        <Grid Margin="0,0,0,6">
-                                            <TextBlock x:Name="AiDetailTitleText" Text="请选择左侧 AI 会话" Foreground="{DynamicResource ThemeTextPrimaryBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock x:Name="AiDetailElapsedText" Text="" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="10.5" HorizontalAlignment="Right"/>
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="*"/>
+                                            </Grid.RowDefinitions>
+
+                                            <!-- Row 0：本轮改动 N + 文件胶囊横向列表 -->
+                                            <Border x:Name="AiChangedFilesBar" Grid.Row="0" Background="{DynamicResource ThemeControlBgBrush}" CornerRadius="9" Padding="8,4.5" Margin="0,0,0,7">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                        <TextBlock Text="📄" FontSize="10" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                                        <TextBlock x:Name="AiChangedCountText" Text="本轮改动 0" Foreground="{DynamicResource ThemeTextSecondaryBrush}" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                    <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                                                        <ItemsControl x:Name="AiRecentFilesControl">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate>
+                                                                    <StackPanel Orientation="Horizontal"/>
+                                                                </ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Border Background="{DynamicResource ThemeCardBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="6,2" Margin="0,0,5,0">
+                                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                            <Ellipse Width="5" Height="5" Fill="#34D399" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                                                            <TextBlock Text="{Binding}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" FontSize="9.5" FontWeight="Medium"/>
+                                                                        </StackPanel>
+                                                                    </Border>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </ScrollViewer>
+                                                </Grid>
+                                            </Border>
+
+                                            <!-- Row 1：最新思考过程（可点击展开/收起） -->
+                                            <Border x:Name="AiThinkingCard" Grid.Row="1" Background="#168B5CF6" BorderBrush="#448B5CF6" BorderThickness="1" CornerRadius="10" Margin="0,0,0,7" Visibility="Collapsed">
+                                                <StackPanel>
+                                                    <Grid Margin="9,6" Cursor="Hand" Background="Transparent" MouseLeftButtonUp="AiThinkingHeader_Click">
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <TextBlock Text="🧠" FontSize="11" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="最新思考过程" Foreground="#A78BFA" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                        <TextBlock x:Name="AiThinkingToggleText" Text="展开 〉" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                                    </Grid>
+                                                    <ScrollViewer x:Name="AiThinkingBodyScroll" MaxHeight="88" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Padding="9,0,9,7">
+                                                        <TextBlock x:Name="AiThinkingText" Text="" Foreground="{DynamicResource ThemeTextSecondaryBrush}" FontSize="10.5" TextWrapping="Wrap" LineHeight="15"/>
+                                                    </ScrollViewer>
+                                                </StackPanel>
+                                            </Border>
+
+                                            <!-- Row 2：工具调用时间线 -->
+                                            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                                                <ItemsControl x:Name="AiStepsControl">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border Background="{DynamicResource ThemeControlBgBrush}" CornerRadius="9" Padding="9,6" Margin="0,0,0,5">
+                                                                <Grid>
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="Auto"/>
+                                                                        <ColumnDefinition Width="*"/>
+                                                                        <ColumnDefinition Width="Auto"/>
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <TextBlock Text="{Binding Icon}" FontSize="10.5" Margin="0,0,7,0" VerticalAlignment="Center" Opacity="0.8"/>
+                                                                    <TextBlock Grid.Column="1" Text="{Binding Description}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                                    <TextBlock Grid.Column="2" Text="{Binding TimeLabel}" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="9.5" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                                </Grid>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </ScrollViewer>
                                         </Grid>
-
-                                        <ItemsControl x:Name="AiRecentFilesControl" Grid.Row="1" Margin="0,0,0,6">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <WrapPanel/>
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="{DynamicResource ThemeGreenBgBrush}" CornerRadius="6" Padding="6,2" Margin="0,0,5,4">
-                                                        <TextBlock Text="{Binding}" Foreground="{DynamicResource ThemeGreenTextBrush}" FontSize="9.5" FontWeight="Medium"/>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-
-                                        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-                                            <ItemsControl x:Name="AiStepsControl">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Border Background="{DynamicResource ThemeControlBgBrush}" CornerRadius="8" Padding="8,5" Margin="0,0,0,5">
-                                                            <Grid>
-                                                                <Grid.ColumnDefinitions>
-                                                                    <ColumnDefinition Width="Auto"/>
-                                                                    <ColumnDefinition Width="*"/>
-                                                                    <ColumnDefinition Width="Auto"/>
-                                                                </Grid.ColumnDefinitions>
-                                                                <TextBlock Text="{Binding Icon}" FontSize="10.5" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                                                <TextBlock Grid.Column="1" Text="{Binding Description}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                                                <TextBlock Grid.Column="2" Text="{Binding TimeLabel}" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="9.5" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                                            </Grid>
-                                                        </Border>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </ScrollViewer>
                                     </Grid>
                                 </Border>
                             </Grid>

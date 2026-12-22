@@ -101,6 +101,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private string _clipFilter = "all";
     private ClipboardEntry? _selectedClipEntry;
     private AiSessionInfo? _selectedAiSession;
+    private bool _isAiFullWidth;
+    private bool _isAiThinkingExpanded;
 
     private double _animTargetWidth = -1;
     private double _animTargetHeight = -1;
@@ -171,7 +173,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _leaveCollapseTimer.Tick += (_, _) =>
         {
             _leaveCollapseTimer.Stop();
-            if (!_isPinnedOpen && !_isDraggingOutFile && !IsUserTyping() && !IsCursorInsideIslandPhysically() && !NativeInterop.IsForegroundScreenshotTool())
+            if (!_isPinnedOpen && !_isDraggingOutFile && !IsUserTyping() && !IsCursorInsideIslandPhysically() && !NativeInterop.IsForegroundDedicatedScreenshotTool())
             {
                 SetExpanded(false);
             }
@@ -799,14 +801,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private async Task RefreshAiSessionsAsync()
     {
         var list = await Task.Run(AiMonitorService.ScanSessions);
+        var prevSessionId = _selectedAiSession?.SessionId;
+
         _aiSessions.Clear();
         foreach (var s in list) _aiSessions.Add(s);
 
-        AiEmptyLeftHint.Visibility = _aiSessions.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        var activeOne = _aiSessions.FirstOrDefault(x => x.IsActive);
-        _hasActiveAiSession = activeOne != null;
+        int activeCount = _aiSessions.Count(x => x.IsActive);
+        _hasActiveAiSession = activeCount > 0;
         NavAiDot.Visibility = _hasActiveAiSession ? Visibility.Visible : Visibility.Collapsed;
+        AiActiveCountText.Text = activeCount > 0 ? $"{activeCount} 活跃" : $"共 {_aiSessions.Count} 个";
 
+        var activeOne = _aiSessions.FirstOrDefault(x => x.IsActive);
         if (activeOne != null)
         {
             TopAiBannerProvider.Text = activeOne.Provider;
@@ -815,32 +820,96 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         UpdateTopAiBannerVisibility();
         RefreshVisualState();
 
-        if (_selectedAiSession == null || !_aiSessions.Any(x => x.Provider == _selectedAiSession.Provider && x.Title == _selectedAiSession.Title))
-        {
-            SelectAiSession(_aiSessions.FirstOrDefault());
-        }
-        else
-        {
-            var refreshed = _aiSessions.FirstOrDefault(x => x.Provider == _selectedAiSession.Provider);
-            SelectAiSession(refreshed ?? _aiSessions.FirstOrDefault());
-        }
+        var target = (!string.IsNullOrEmpty(prevSessionId)
+            ? _aiSessions.FirstOrDefault(x => x.SessionId == prevSessionId)
+            : null) ?? _aiSessions.FirstOrDefault();
+
+        SelectAiSession(target);
     }
 
     private void SelectAiSession(AiSessionInfo? session)
     {
         _selectedAiSession = session;
+        foreach (var item in _aiSessions)
+            item.IsSelected = session != null && item.SessionId == session.SessionId;
+
+        // 刷新底部会话胶囊的选中高亮样式
+        AiSessionsControl.ItemsSource = null;
+        AiSessionsControl.ItemsSource = _aiSessions;
+
+        bool hasSession = session != null;
+        AiEmptyLeftHint.Visibility = hasSession ? Visibility.Collapsed : Visibility.Visible;
+        AiLeftDetailGrid.Visibility = hasSession ? Visibility.Visible : Visibility.Collapsed;
+
         if (session == null)
         {
-            AiDetailTitleText.Text = "当前未检测到活跃 AI 编程助手";
-            AiDetailElapsedText.Text = string.Empty;
+            AiTopCachePill.Visibility = Visibility.Collapsed;
+            AiChangedCountText.Text = "本轮改动 0";
             AiRecentFilesControl.ItemsSource = null;
+            AiThinkingCard.Visibility = Visibility.Collapsed;
             AiStepsControl.ItemsSource = null;
             return;
         }
 
-        AiDetailTitleText.Text = $"{session.Provider} · {session.Title}";
+        AiStatusText.Text = session.StatusLabel;
+        AiStatusText.Foreground = session.StatusDotBrush;
+        AiSubtitleDot.Fill = session.StatusDotBrush;
+        AiSubtitleText.Text = session.Subtitle;
         AiDetailElapsedText.Text = $"⏱ {session.ElapsedLabel}";
-        AiRecentFilesControl.ItemsSource = session.RecentFiles;
+        AiDetailTitleText.Text = session.Title;
+
+        if (!string.IsNullOrWhiteSpace(session.TokenCacheLabel))
+        {
+            AiTokenCacheBadge.Visibility = Visibility.Visible;
+            AiTokenCacheText.Text = session.TokenCacheLabel;
+            AiTopCachePill.Visibility = Visibility.Visible;
+            AiTopCacheText.Text = session.TokenCacheLabel;
+        }
+        else
+        {
+            AiTokenCacheBadge.Visibility = Visibility.Collapsed;
+            AiTopCachePill.Visibility = Visibility.Collapsed;
+        }
+
+        AiCurrentActionText.Text = session.CurrentActionLabel;
+
+        // 任务进度条与步骤清单
+        if (session.HasChecklist)
+        {
+            AiProgressRow.Visibility = Visibility.Visible;
+            AiNoChecklistHint.Visibility = Visibility.Collapsed;
+            AiChecklistScroll.Visibility = Visibility.Visible;
+            AiProgressRatioText.Text = session.ProgressRatioText;
+            var trackW = AiProgressTrack.ActualWidth > 10 ? AiProgressTrack.ActualWidth : 170.0;
+            AiProgressFill.Width = Math.Round(session.ProgressFraction * trackW);
+            AiChecklistControl.ItemsSource = session.Checklist;
+        }
+        else
+        {
+            AiProgressRow.Visibility = Visibility.Collapsed;
+            AiChecklistScroll.Visibility = Visibility.Collapsed;
+            AiNoChecklistHint.Visibility = Visibility.Visible;
+            AiChecklistControl.ItemsSource = null;
+        }
+
+        // 右栏：本轮改动文件
+        AiChangedCountText.Text = $"本轮改动 {session.ChangedFilesCount}";
+        AiRecentFilesControl.ItemsSource = session.DisplayFiles;
+
+        // 右栏：最新思考过程
+        if (session.HasThinking)
+        {
+            AiThinkingCard.Visibility = Visibility.Visible;
+            AiThinkingText.Text = session.LatestThinking;
+            AiThinkingBodyScroll.Visibility = _isAiThinkingExpanded ? Visibility.Visible : Visibility.Collapsed;
+            AiThinkingToggleText.Text = _isAiThinkingExpanded ? "收起 ⌄" : "展开 〉";
+        }
+        else
+        {
+            AiThinkingCard.Visibility = Visibility.Collapsed;
+        }
+
+        // 右栏：工具调用时间线
         AiStepsControl.ItemsSource = session.Steps;
     }
 
@@ -1530,6 +1599,34 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         e.Handled = true;
         if (sender is FrameworkElement { Tag: AiSessionInfo info }) SelectAiSession(info);
+    }
+
+    private void AiThinkingHeader_Click(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        _isAiThinkingExpanded = !_isAiThinkingExpanded;
+        AiThinkingBodyScroll.Visibility = _isAiThinkingExpanded ? Visibility.Visible : Visibility.Collapsed;
+        AiThinkingToggleText.Text = _isAiThinkingExpanded ? "收起 ⌄" : "展开 〉";
+    }
+
+    private void AiFullWidthBtn_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _isAiFullWidth = !_isAiFullWidth;
+        AiLeftCol.Width = _isAiFullWidth ? new GridLength(0) : new GridLength(232);
+        AiGapCol.Width = _isAiFullWidth ? new GridLength(0) : new GridLength(10);
+        AiLeftCard.Visibility = _isAiFullWidth ? Visibility.Collapsed : Visibility.Visible;
+        AiFullWidthBtn.Content = _isAiFullWidth ? "◫ 分栏视图" : "◫ 全宽阅读";
+        if (_isAiFullWidth)
+        {
+            AiFullWidthBtn.SetResourceReference(BackgroundProperty, "ThemeBadgeBgBrush");
+            AiFullWidthBtn.SetResourceReference(ForegroundProperty, "ThemeBadgeTextBrush");
+        }
+        else
+        {
+            AiFullWidthBtn.SetResourceReference(BackgroundProperty, "ThemeControlBgBrush");
+            AiFullWidthBtn.SetResourceReference(ForegroundProperty, "ThemeTextSecondaryBrush");
+        }
     }
 
     private void RefreshAiBtn_Click(object sender, RoutedEventArgs e) => _ = RefreshAiSessionsAsync();
