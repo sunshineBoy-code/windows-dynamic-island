@@ -45,10 +45,9 @@
                 MouseLeave="IslandBorder_MouseLeave"
                 MouseLeftButtonUp="IslandBorder_MouseLeftButtonUp">
             <Border.BorderBrush>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#7738BDF8" Offset="0"/>
-                    <GradientStop Color="#2BFFFFFF" Offset="0.5"/>
-                    <GradientStop Color="#77A855F7" Offset="1"/>
+                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                    <GradientStop Color="#62FFFFFF" Offset="0"/>
+                    <GradientStop Color="#1AFFFFFF" Offset="1"/>
                 </LinearGradientBrush>
             </Border.BorderBrush>
             <Border.ContextMenu>
@@ -67,14 +66,13 @@
                 </ContextMenu>
             </Border.ContextMenu>
             <Border.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#F01E294A" Offset="0"/>
-                    <GradientStop Color="#F4221E44" Offset="0.55"/>
-                    <GradientStop Color="#F6181834" Offset="1"/>
+                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                    <GradientStop Color="#E02A2B30" Offset="0"/>
+                    <GradientStop Color="#EA1C1D22" Offset="1"/>
                 </LinearGradientBrush>
             </Border.Background>
             <Border.Effect>
-                <DropShadowEffect x:Name="IslandShadow" Color="#1C1844" BlurRadius="24" ShadowDepth="6" Opacity="0.72"/>
+                <DropShadowEffect x:Name="IslandShadow" Color="#000000" BlurRadius="26" ShadowDepth="8" Opacity="0.55"/>
             </Border.Effect>
 
             <Grid>

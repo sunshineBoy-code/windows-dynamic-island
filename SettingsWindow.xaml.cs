@@ -21,10 +21,10 @@ public partial class SettingsWindow : Window
 
     private static readonly (string Key, string Label)[] ThemeOptions =
     [
-        ("Nebula", "星云蓝紫（默认）"),
-        ("Aurora", "极光翡翠"),
-        ("Sunset", "暮霞玫瑰"),
-        ("Ocean", "深海蔚蓝")
+        ("MacGraphite", "macOS 深空石墨（默认）"),
+        ("Midnight", "macOS 午夜钛金属"),
+        ("Titanium", "macOS 沙漠钛金"),
+        ("Sonoma", "macOS Sonoma 雾蓝")
     ];
 
     private static readonly (string Key, string Label, string ModCap, string MainCap)[] HotKeyOptions =
@@ -167,11 +167,8 @@ public partial class SettingsWindow : Window
             _ => "外观与预览"
         };
 
-        var activeBg = new LinearGradientBrush(
-            Color.FromArgb(62, 56, 189, 248),
-            Color.FromArgb(62, 139, 92, 246),
-            0);
-        var activeBorder = new SolidColorBrush(Color.FromArgb(90, 165, 180, 252));
+        var activeBg = new SolidColorBrush(Color.FromArgb(34, 255, 255, 255));
+        var activeBorder = new SolidColorBrush(Color.FromArgb(46, 255, 255, 255));
         var idleFg = new SolidColorBrush(Color.FromArgb(153, 255, 255, 255));
 
         void StyleNav(System.Windows.Controls.Button btn, string tag)

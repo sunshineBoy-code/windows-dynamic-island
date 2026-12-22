@@ -28,14 +28,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Track" Property="Background">
-                                    <Setter.Value>
-                                        <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                                            <GradientStop Color="#38BDF8" Offset="0"/>
-                                            <GradientStop Color="#8B5CF6" Offset="1"/>
-                                        </LinearGradientBrush>
-                                    </Setter.Value>
-                                </Setter>
+                                <Setter TargetName="Track" Property="Background" Value="#FF0A84FF"/>
                                 <Setter TargetName="Track" Property="BorderBrush" Value="#55FFFFFF"/>
                                 <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
                                 <Setter TargetName="Thumb" Property="Margin" Value="0,0,2,0"/>
@@ -125,24 +118,22 @@
         </Style>
     </Window.Resources>
 
-    <!-- 外层发光圆角窗体 -->
-    <Border Margin="14" CornerRadius="20" BorderThickness="1">
+    <!-- macOS 深空石墨磨砂圆角窗体 -->
+    <Border Margin="14" CornerRadius="18" BorderThickness="1">
         <Border.BorderBrush>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#4438BDF8" Offset="0"/>
-                <GradientStop Color="#22FFFFFF" Offset="0.5"/>
-                <GradientStop Color="#44A855F7" Offset="1"/>
+            <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                <GradientStop Color="#5CFFFFFF" Offset="0"/>
+                <GradientStop Color="#1CFFFFFF" Offset="1"/>
             </LinearGradientBrush>
         </Border.BorderBrush>
         <Border.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#F418223C" Offset="0"/>
-                <GradientStop Color="#F61A1836" Offset="0.55"/>
-                <GradientStop Color="#F8131428" Offset="1"/>
+            <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                <GradientStop Color="#EB2B2C31" Offset="0"/>
+                <GradientStop Color="#F21D1E22" Offset="1"/>
             </LinearGradientBrush>
         </Border.Background>
         <Border.Effect>
-            <DropShadowEffect Color="Black" BlurRadius="26" ShadowDepth="8" Opacity="0.72"/>
+            <DropShadowEffect Color="Black" BlurRadius="28" ShadowDepth="8" Opacity="0.6"/>
         </Border.Effect>
 
         <Grid>
@@ -447,14 +438,7 @@
                             <Button Content="恢复默认" Margin="8,0,0,0" Padding="12,6" Background="#10FFFFFF" Foreground="#B3FFFFFF" Style="{StaticResource PillTabButton}" Click="ResetBtn_Click"/>
                         </StackPanel>
 
-                        <Button Content="完成" HorizontalAlignment="Right" Padding="20,6" Foreground="White" Style="{StaticResource PillTabButton}" Click="CloseBtn_Click">
-                            <Button.Background>
-                                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                                    <GradientStop Color="#4F46E5" Offset="0"/>
-                                    <GradientStop Color="#7C3AED" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Button.Background>
-                        </Button>
+                        <Button Content="完成" HorizontalAlignment="Right" Padding="20,6" Background="#FF0A84FF" Foreground="White" Style="{StaticResource PillTabButton}" Click="CloseBtn_Click"/>
                     </Grid>
                 </Border>
             </Grid>
