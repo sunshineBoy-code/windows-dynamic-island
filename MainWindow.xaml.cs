@@ -65,6 +65,10 @@ public partial class MainWindow : Window
     private bool _micMuted;
     private Point _dragStartPoint;
     private string _activeTab = "media";
+    private double _animTargetWidth = -1;
+    private double _animTargetHeight = -1;
+    private double _animTargetTopMargin = -1;
+    private DateTime _suppressHoverUntilUtc = DateTime.MinValue;
 
     private MediaSnapshot _media = new();
     private int? _lastVolume;
@@ -919,17 +923,25 @@ public partial class MainWindow : Window
 
     private void AnimateIsland(double targetWidth, double targetHeight, CornerRadius targetRadius, double topMargin, bool isDockedBar)
     {
-        var duration = TimeSpan.FromMilliseconds(240);
+        var duration = TimeSpan.FromMilliseconds(220);
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
 
-        if (Math.Abs(IslandBorder.Width - targetWidth) > 0.5)
+        // 仅当目标尺寸真正改变时才启动动画，避免 500ms 轮询中途重复打断动画造成闪烁顿挫
+        if (Math.Abs(_animTargetWidth - targetWidth) > 0.5)
+        {
+            _animTargetWidth = targetWidth;
             IslandBorder.BeginAnimation(WidthProperty, new DoubleAnimation(targetWidth, duration) { EasingFunction = ease });
-        if (Math.Abs(IslandBorder.Height - targetHeight) > 0.5)
+        }
+        if (Math.Abs(_animTargetHeight - targetHeight) > 0.5)
+        {
+            _animTargetHeight = targetHeight;
             IslandBorder.BeginAnimation(HeightProperty, new DoubleAnimation(targetHeight, duration) { EasingFunction = ease });
-
-        var targetMargin = new Thickness(0, topMargin, 0, 0);
-        if (Math.Abs(IslandBorder.Margin.Top - topMargin) > 0.5)
-            IslandBorder.BeginAnimation(MarginProperty, new ThicknessAnimation(targetMargin, duration) { EasingFunction = ease });
+        }
+        if (Math.Abs(_animTargetTopMargin - topMargin) > 0.5)
+        {
+            _animTargetTopMargin = topMargin;
+            IslandBorder.BeginAnimation(MarginProperty, new ThicknessAnimation(new Thickness(0, topMargin, 0, 0), duration) { EasingFunction = ease });
+        }
 
         IslandBorder.CornerRadius = targetRadius;
         IslandBorder.BorderThickness = isDockedBar ? new Thickness(1, 0, 1, 1) : new Thickness(1);
@@ -944,6 +956,13 @@ public partial class MainWindow : Window
             _isHudVisible = false;
             _isToastVisible = false;
             if (_activeTab == "system") _ = RefreshSystemInsightsAsync();
+        }
+        else
+        {
+            // 主动收起后短暂冷却 450ms，避免鼠标尚未移出顶部时立刻又悬停弹开
+            _hoverExpandTimer.Stop();
+            _leaveCollapseTimer.Stop();
+            _suppressHoverUntilUtc = DateTime.UtcNow.AddMilliseconds(450);
         }
         RefreshVisualState();
     }
@@ -995,7 +1014,10 @@ public partial class MainWindow : Window
     private void IslandBorder_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
     {
         _leaveCollapseTimer.Stop();
-        if (!_isExpanded) _hoverExpandTimer.Start();
+        if (!_isExpanded && DateTime.UtcNow >= _suppressHoverUntilUtc)
+        {
+            _hoverExpandTimer.Start();
+        }
     }
 
     private void IslandBorder_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
@@ -1079,19 +1101,18 @@ public partial class MainWindow : Window
 
     private void QuickAppCard_Click(object sender, MouseButtonEventArgs e)
     {
+        e.Handled = true;
         if (sender is FrameworkElement { Tag: string id })
         {
             var app = _quickApps.FirstOrDefault(x => x.Id == id);
             if (app == null) return;
-            try
+            var exePath = app.ExecutablePath;
+            SetExpanded(false);
+            _ = Task.Run(() =>
             {
-                Process.Start(new ProcessStartInfo(app.ExecutablePath) { UseShellExecute = true });
-                SetExpanded(false);
-            }
-            catch
-            {
-                // ignore
-            }
+                try { Process.Start(new ProcessStartInfo(exePath) { UseShellExecute = true }); }
+                catch { }
+            });
         }
     }
 
@@ -1114,6 +1135,7 @@ public partial class MainWindow : Window
 
     private void ClipRow_Click(object sender, MouseButtonEventArgs e)
     {
+        e.Handled = true;
         if (sender is FrameworkElement { Tag: string id })
         {
             var entry = _allClipboardItems.FirstOrDefault(x => x.Id == id);
@@ -1395,6 +1417,7 @@ public partial class MainWindow : Window
 
     private void ShelfCard_Click(object sender, MouseButtonEventArgs e)
     {
+        e.Handled = true;
         if (_isDraggingOutFile) return;
         if (sender is FrameworkElement { Tag: string path } && !string.IsNullOrWhiteSpace(path))
         {
