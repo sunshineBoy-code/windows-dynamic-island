@@ -32,9 +32,9 @@ public static class QuickLaunchService
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // ignore
+            AppLogger.Warn("保存常用应用失败", ex);
         }
 
         list =
@@ -114,13 +114,12 @@ public static class QuickLaunchService
     {
         try
         {
-            Directory.CreateDirectory(SettingsService.DataDirectory);
             var json = JsonSerializer.Serialize(items.ToList(), new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(AppsFile, json);
+            AppLogger.AtomicWriteText(AppsFile, json);
         }
-        catch
+        catch (Exception ex)
         {
-            // ignore
+            AppLogger.Warn("保存常用应用失败", ex);
         }
     }
 }

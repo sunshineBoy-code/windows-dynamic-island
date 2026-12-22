@@ -16,6 +16,7 @@ public static class ClipboardHistoryService
         public string KindBadge { get; set; } = "文本";
         public bool IsPinned { get; set; }
         public string? ImagePath { get; set; }
+        public List<string>? FilePaths { get; set; }
     }
 
     private static readonly string BaseDir = Path.Combine(
@@ -59,13 +60,14 @@ public static class ClipboardHistoryService
                     KindBadge = item.KindBadge,
                     IsPinned = item.IsPinned,
                     ImagePath = item.ImagePath,
+                    FilePaths = item.FilePaths,
                     Thumbnail = thumb
                 });
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // ignore
+            AppLogger.Warn("加载剪贴板历史失败", ex);
         }
         return result;
     }
@@ -83,16 +85,50 @@ public static class ClipboardHistoryService
                 TimeLabel = e.TimeLabel,
                 KindBadge = e.KindBadge,
                 IsPinned = e.IsPinned,
-                ImagePath = e.ImagePath
+                ImagePath = e.ImagePath,
+                FilePaths = e.FilePaths
             }).ToList();
 
             var json = JsonSerializer.Serialize(dto, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(HistoryFile, json);
+            AppLogger.AtomicWriteText(HistoryFile, json);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Warn("保存剪贴板历史失败", ex);
+        }
+    }
+
+    /// <summary>
+    /// 检测剪贴板是否包含密码管理器或系统隐私排除标记（如 1Password / Bitwarden / KeePass）。
+    /// </summary>
+    public static bool ShouldExcludeCurrentClipboard()
+    {
+        try
+        {
+            var data = System.Windows.Clipboard.GetDataObject();
+            if (data == null) return false;
+
+            if (data.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing")
+                || data.GetDataPresent("Clipboard Viewer Ignore"))
+            {
+                return true;
+            }
+
+            if (data.GetDataPresent("CanIncludeInClipboardHistory"))
+            {
+                var raw = data.GetData("CanIncludeInClipboardHistory");
+                if (raw is MemoryStream ms && ms.Length >= 4)
+                {
+                    var bytes = ms.ToArray();
+                    if (BitConverter.ToInt32(bytes, 0) == 0) return true;
+                }
+            }
         }
         catch
         {
-            // ignore
+            // 剪贴板占用时忽略检测失败
         }
+        return false;
     }
 
     public static (string? FilePath, BitmapImage? Thumbnail) SaveClipboardImage(BitmapSource source)

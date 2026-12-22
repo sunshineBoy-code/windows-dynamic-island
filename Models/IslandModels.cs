@@ -32,13 +32,17 @@ public sealed class AudioSnapshot
 
 public sealed class ShelfItem
 {
+    private static readonly SolidColorBrush DefaultBadgeBg = Freeze(Color.FromArgb(60, 16, 185, 129));
+    private static readonly SolidColorBrush DefaultBadgeFg = Freeze(Color.FromRgb(110, 231, 183));
+    private static SolidColorBrush Freeze(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+
     public string Id { get; init; } = Guid.NewGuid().ToString("N");
     public string FilePath { get; init; } = string.Empty;
     public string FileName { get; init; } = string.Empty;
     public string Extension { get; init; } = "FILE";
     public string SizeText { get; init; } = string.Empty;
-    public SolidColorBrush BadgeBackground { get; init; } = new(Color.FromArgb(60, 16, 185, 129));
-    public SolidColorBrush BadgeForeground { get; init; } = new(Color.FromRgb(110, 231, 183));
+    public SolidColorBrush BadgeBackground { get; init; } = DefaultBadgeBg;
+    public SolidColorBrush BadgeForeground { get; init; } = DefaultBadgeFg;
     public bool IsImageFile => Extension is "PNG" or "JPG" or "JPEG" or "BMP" or "WEBP";
     public bool IsFromDownload { get; init; }
     [JsonIgnore]
@@ -86,6 +90,10 @@ public sealed class TcpPortItem
 
 public sealed class ClipboardEntry
 {
+    private static readonly SolidColorBrush PinnedBrush = Freeze(Color.FromRgb(245, 158, 11));
+    private static readonly SolidColorBrush UnpinnedBrush = Freeze(Color.FromRgb(142, 142, 147));
+    private static SolidColorBrush Freeze(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+
     public string Id { get; init; } = Guid.NewGuid().ToString("N");
     public string Content { get; init; } = string.Empty;
     public string Preview { get; init; } = string.Empty;
@@ -93,14 +101,14 @@ public sealed class ClipboardEntry
     public string KindBadge { get; init; } = "文本";
     public bool IsPinned { get; set; }
     public string? ImagePath { get; init; }
+    public List<string>? FilePaths { get; init; }
     public BitmapImage? Thumbnail { get; set; }
 
     public bool HasImage => Thumbnail != null;
+    public bool HasFiles => FilePaths is { Count: > 0 };
     public string TypeIcon => KindBadge switch { "图片" => "🖼", "文件" => "📁", _ => "📄" };
     public string PinIcon => IsPinned ? "★" : "☆";
-    public SolidColorBrush PinForeground => IsPinned
-        ? new SolidColorBrush(Color.FromRgb(245, 158, 11))
-        : new SolidColorBrush(Color.FromRgb(142, 142, 147));
+    public SolidColorBrush PinForeground => IsPinned ? PinnedBrush : UnpinnedBrush;
 }
 
 public sealed class PerfSnapshot

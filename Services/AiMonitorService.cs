@@ -360,6 +360,14 @@ public static partial class AiMonitorService
             return cached;
         }
 
+        if (TranscriptCache.Count > 40)
+        {
+            foreach (var staleKey in TranscriptCache.OrderBy(kv => kv.Value.LastWriteUtc).Take(16).Select(kv => kv.Key).ToList())
+            {
+                TranscriptCache.TryRemove(staleKey, out _);
+            }
+        }
+
         string projectName = string.Empty;
         string modelName = string.Empty;
         string latestFocus = string.Empty;
@@ -857,7 +865,7 @@ public static partial class AiMonitorService
         catch { }
     }
 
-    private static string FormatModelName(string raw)
+    public static string FormatModelName(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
         var clean = raw.Trim();
@@ -870,7 +878,7 @@ public static partial class AiMonitorService
             p.Length > 0 ? char.ToUpperInvariant(p[0]) + p[1..] : p));
     }
 
-    private static string FormatTokenCache(long inputTokens, long cacheTokens)
+    public static string FormatTokenCache(long inputTokens, long cacheTokens)
     {
         long total = inputTokens + cacheTokens;
         if (total <= 0) return string.Empty;

@@ -21,6 +21,9 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
+      - name: Run core unit tests
+        run: dotnet run --project tests/DynamicIsland.Tests/DynamicIsland.Tests.csproj -c Release
+
       - name: Publish single-file ReadyToRun Windows executable
         run: |
           dotnet publish DynamicIsland.csproj `
@@ -33,34 +36,40 @@ jobs:
             -p:EnableCompressionInSingleFile=true `
             -o ./publish
 
-      - name: Build Windows Setup Installer (Inno Setup)
+      - name: Build Windows Setup Installer (Inno Setup) & SHA256SUMS
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          if ([string]::IsNullOrWhiteSpace($tag) -or $tag -eq "main") { $tag = "v3.2.0" }
+          if ([string]::IsNullOrWhiteSpace($tag) -or $tag -eq "main") { $tag = "v3.3.0" }
           $ver = $tag.TrimStart("v", "V")
 
-          Copy-Item "./publish/Pillux.exe" "./publish/Pillux-Portable-$tag-win-x64.exe"
+          $portableName = "Pillux-Portable-$tag-win-x64.exe"
+          Copy-Item "./publish/Pillux.exe" "./publish/$portableName"
 
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) {
             choco install innosetup -y --no-progress
           }
           & $iscc "/DMyAppVersion=$ver" "installer\DynamicIsland.iss"
-          Get-ChildItem "./dist-installer"
+
+          $setupFile = Get-ChildItem "./dist-installer/Pillux-Setup-*.exe" | Select-Object -First 1
+          $portableFile = Get-Item "./publish/$portableName"
+          $sums = @()
+          foreach ($f in @($setupFile, $portableFile)) {
+            if ($null -ne $f) {
+              $hash = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              $sums += "$hash  $($f.Name)"
+            }
+          }
+          $sums -join "`n" | Set-Content -Path "./publish/SHA256SUMS.txt" -Encoding UTF8
+          Get-Content "./publish/SHA256SUMS.txt"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           name: "Pillux ${{ github.ref_name }}"
-          body: |
-            ## Pillux v3.2.0 实时 AI 会话深度重构 & 自动收起修复
-            - **修复灵动岛无法自动隐藏/收起**：拆分全屏截图遮罩白名单与防收起专用截图进程，彻底移除 `Pillux` 自身及微信/QQ 对自动收起定时器的误拦截，移开鼠标即顺滑自动收起。
-            - **实时 AI 会话监控全面升级（对标 NotchIsland 视觉）**：
-              - 顶部新增高亮「✦ 实时会话」胶囊、活跃会话与缓存率徽章，以及「◫ 全宽阅读」分栏切换。
-              - 左栏升级为当前任务详情卡片：展示项目/模型名、实时计时、任务标题、Token 与缓存命中率、**任务进度条（x/y）与带状态图标的步骤清单**，底部支持多会话快速切换胶囊。
-              - 右栏升级为「本轮改动文件数 + 绿点文件胶囊」、可点击展开/收起的 **「🧠 最新思考过程」** 折叠面板、按轮次聚合的工具调用时间线及暗色品牌星芒水印。
-            - **AI 会话日志深度解析**：深度支持 Antigravity `transcript.jsonl`（兼容 Claude Code / Codex JSONL），自动提取模型名、思考过程、步骤清单、Token/缓存占比与改动文件列表。
+          generate_release_notes: true
           files: |
             ./dist-installer/Pillux-Setup-*.exe
             ./publish/Pillux-Portable-*-win-x64.exe
+            ./publish/SHA256SUMS.txt

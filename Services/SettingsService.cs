@@ -20,6 +20,7 @@ public sealed class AppSettings
 
     // 全局快捷键: "Alt+I" | "Alt+Space" | "Ctrl+Alt+I" | "Ctrl+Shift+I" | "None"
     public string HotKeyPreset { get; set; } = "Alt+I";
+    public bool EnableDirectHotKeys { get; set; } = true;
 
     // HUD 与弹窗提示开关
     public bool ShowCopyToast { get; set; } = true;
@@ -68,9 +69,9 @@ public static class SettingsService
                 return loaded;
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // ignore
+            AppLogger.Warn("加载配置文件失败，已回退默认配置", ex);
         }
         return new AppSettings();
     }
@@ -80,17 +81,16 @@ public static class SettingsService
         try
         {
             Normalize(settings);
-            Directory.CreateDirectory(ConfigDir);
             var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(ConfigFile, json);
+            AppLogger.AtomicWriteText(ConfigFile, json);
         }
-        catch
+        catch (Exception ex)
         {
-            // ignore
+            AppLogger.Warn("保存配置文件失败", ex);
         }
     }
 
-    private static void Normalize(AppSettings s)
+    public static void Normalize(AppSettings s)
     {
         if (string.IsNullOrWhiteSpace(s.ThemePreset) ||
             s.ThemePreset is "Nebula" or "Aurora" or "Sunset" or "Ocean" or "Titanium" or "Sonoma")

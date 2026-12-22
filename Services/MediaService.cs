@@ -140,16 +140,27 @@ public sealed class MediaService
             _localSyncAnchor = now;
         }
 
-        double computed = _anchoredPos;
-        if (isPlaying)
-        {
-            computed += (now - _localSyncAnchor).TotalSeconds;
-        }
-        else
+        double computed = ComputePositionFromAnchor(_anchoredPos, _localSyncAnchor, now, isPlaying, durationSecs);
+        if (!isPlaying)
         {
             // 暂停状态固定在当前锚点
             _anchoredPos = computed;
             _localSyncAnchor = now;
+        }
+        return computed;
+    }
+
+    public static double ComputePositionFromAnchor(
+        double anchoredPos,
+        DateTimeOffset anchorUtc,
+        DateTimeOffset nowUtc,
+        bool isPlaying,
+        double durationSecs)
+    {
+        double computed = anchoredPos;
+        if (isPlaying)
+        {
+            computed += Math.Max(0, (nowUtc - anchorUtc).TotalSeconds);
         }
 
         if (durationSecs > 0)

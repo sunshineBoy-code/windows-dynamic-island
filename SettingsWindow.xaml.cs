@@ -98,6 +98,7 @@ public partial class SettingsWindow : Window
 
         var hkIdx = Array.FindIndex(HotKeyOptions, x => x.Key == _settings.HotKeyPreset);
         HotKeyCombo.SelectedIndex = hkIdx >= 0 ? hkIdx : 0;
+        EnableDirectHotKeysCheck.IsChecked = _settings.EnableDirectHotKeys;
         UpdateKeyCaps();
 
         AutoStartCheck.IsChecked = SettingsService.IsAutoStartEnabled();
@@ -170,10 +171,10 @@ public partial class SettingsWindow : Window
         };
 
         var palette = ThemeService.GetPalette(_settings.ThemePreset);
-        var activeBg = new SolidColorBrush(palette.ActiveTabBg);
-        var activeBorder = new SolidColorBrush(palette.CardBorder);
-        var activeFg = new SolidColorBrush(palette.TextPrimary);
-        var idleFg = new SolidColorBrush(palette.TextSecondary);
+        var activeBg = ThemeService.MakeFrozen(palette.ActiveTabBg);
+        var activeBorder = ThemeService.MakeFrozen(palette.CardBorder);
+        var activeFg = ThemeService.MakeFrozen(palette.TextPrimary);
+        var idleFg = ThemeService.MakeFrozen(palette.TextSecondary);
 
         void StyleNav(System.Windows.Controls.Button btn, string tag)
         {
@@ -219,6 +220,7 @@ public partial class SettingsWindow : Window
             _settings.HotKeyPreset = HotKeyOptions[HotKeyCombo.SelectedIndex].Key;
             UpdateKeyCaps();
         }
+        _settings.EnableDirectHotKeys = EnableDirectHotKeysCheck.IsChecked == true;
         _settings.HideOnFullscreen = HideFullscreenCheck.IsChecked == true;
         _settings.ShowCopyToast = ShowCopyToastCheck.IsChecked == true;
         _settings.ShowSystemHud = ShowSystemHudCheck.IsChecked == true;
@@ -259,6 +261,7 @@ public partial class SettingsWindow : Window
         _settings.MonitorIndex = defaults.MonitorIndex;
         _settings.HideOnFullscreen = defaults.HideOnFullscreen;
         _settings.HotKeyPreset = defaults.HotKeyPreset;
+        _settings.EnableDirectHotKeys = defaults.EnableDirectHotKeys;
         _settings.ShowCopyToast = defaults.ShowCopyToast;
         _settings.ShowSystemHud = defaults.ShowSystemHud;
         _settings.ShowAudioDeviceToast = defaults.ShowAudioDeviceToast;

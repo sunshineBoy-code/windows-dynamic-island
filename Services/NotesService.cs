@@ -28,9 +28,9 @@ public static class NotesService
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // ignore
+            AppLogger.Warn("加载便签失败", ex);
         }
         return drafts;
     }
@@ -39,13 +39,12 @@ public static class NotesService
     {
         try
         {
-            Directory.CreateDirectory(SettingsService.DataDirectory);
             var json = JsonSerializer.Serialize(drafts, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(NotesFile, json);
+            AppLogger.AtomicWriteText(NotesFile, json);
         }
-        catch
+        catch (Exception ex)
         {
-            // ignore
+            AppLogger.Warn("保存便签失败", ex);
         }
     }
 }

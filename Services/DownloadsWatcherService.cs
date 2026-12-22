@@ -57,6 +57,11 @@ public sealed class DownloadsWatcherService : IDisposable
         lock (_recentEvents)
         {
             var now = DateTime.UtcNow;
+            if (_recentEvents.Count > 64)
+            {
+                var expired = _recentEvents.Where(kv => (now - kv.Value).TotalSeconds > 30).Select(kv => kv.Key).ToList();
+                foreach (var key in expired) _recentEvents.Remove(key);
+            }
             if (_recentEvents.TryGetValue(fullPath, out var last) && (now - last).TotalSeconds < 4)
                 return;
             _recentEvents[fullPath] = now;

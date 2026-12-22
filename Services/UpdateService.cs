@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace DynamicIsland.Services;
@@ -10,11 +11,12 @@ public sealed class UpdateCheckResult
 {
     public bool Success { get; init; }
     public bool HasUpdate { get; init; }
-    public string CurrentVersion { get; init; } = "2.1.0";
+    public string CurrentVersion { get; init; } = "3.3.0";
     public string LatestVersion { get; init; } = string.Empty;
     public string ReleasePageUrl { get; init; } = string.Empty;
     public string? PortableDownloadUrl { get; init; }
     public string? InstallerDownloadUrl { get; init; }
+    public string? ChecksumsDownloadUrl { get; init; }
     public string ReleaseNotes { get; init; } = string.Empty;
     public string? ErrorMessage { get; init; }
 }
@@ -29,7 +31,7 @@ public static class UpdateService
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Pillux/2.1.0");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"Pillux/{GetCurrentVersionString()}");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return client;
     }
@@ -37,8 +39,17 @@ public static class UpdateService
     public static string GetCurrentVersionString()
     {
         var ver = Assembly.GetExecutingAssembly().GetName().Version;
-        if (ver == null) return "2.1.0";
+        if (ver == null) return "3.3.0";
         return $"{ver.Major}.{ver.Minor}.{Math.Max(0, ver.Build)}";
+    }
+
+    public static bool IsNewerVersion(string currentVersion, string latestVersion)
+    {
+        var curClean = (currentVersion ?? string.Empty).Trim().TrimStart('v', 'V');
+        var latClean = (latestVersion ?? string.Empty).Trim().TrimStart('v', 'V');
+        return Version.TryParse(latClean, out var latestVer)
+               && Version.TryParse(curClean, out var curVer)
+               && latestVer > curVer;
     }
 
     public static async Task<UpdateCheckResult> CheckForUpdateAsync()
@@ -73,6 +84,7 @@ public static class UpdateService
 
             string? portableUrl = null;
             string? installerUrl = null;
+            string? checksumsUrl = null;
 
             if (root.TryGetProperty("assets", out var assetsEl) && assetsEl.ValueKind == JsonValueKind.Array)
             {
@@ -80,6 +92,13 @@ public static class UpdateService
                 {
                     var name = asset.TryGetProperty("name", out var nEl) ? (nEl.GetString() ?? "") : "";
                     var dl = asset.TryGetProperty("browser_download_url", out var dEl) ? dEl.GetString() : null;
+
+                    if (name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase))
+                    {
+                        checksumsUrl = dl;
+                        continue;
+                    }
+
                     if (!name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
 
                     if (name.Contains("Portable", StringComparison.OrdinalIgnoreCase))
@@ -93,9 +112,7 @@ public static class UpdateService
                 }
             }
 
-            var hasUpdate = Version.TryParse(tagName, out var latestVer)
-                            && Version.TryParse(currentStr, out var curVer)
-                            && latestVer > curVer;
+            var hasUpdate = IsNewerVersion(currentStr, tagName);
 
             return new UpdateCheckResult
             {
@@ -106,6 +123,7 @@ public static class UpdateService
                 ReleasePageUrl = htmlUrl,
                 PortableDownloadUrl = portableUrl,
                 InstallerDownloadUrl = installerUrl,
+                ChecksumsDownloadUrl = checksumsUrl,
                 ReleaseNotes = body
             };
         }
@@ -171,14 +189,89 @@ public static class UpdateService
         }
     }
 
+    public static async Task<bool> VerifyChecksumIfAvailableAsync(
+        string downloadedFilePath,
+        string originalDownloadUrl,
+        string? checksumsDownloadUrl,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(checksumsDownloadUrl)) return true; // 兼容无校验文件的旧版 Release
+        try
+        {
+            var expectedAssetName = Path.GetFileName(new Uri(originalDownloadUrl).LocalPath);
+            var sumsText = await Http.GetStringAsync(checksumsDownloadUrl, cancellationToken);
+            string? expectedHash = ParseExpectedSha256(sumsText, expectedAssetName);
+            if (string.IsNullOrWhiteSpace(expectedHash)) return true;
+
+            await using var fs = File.OpenRead(downloadedFilePath);
+            var hashBytes = await SHA256.HashDataAsync(fs, cancellationToken);
+            var actualHash = Convert.ToHexString(hashBytes);
+            var ok = string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase);
+            if (!ok)
+            {
+                AppLogger.Error($"更新文件 SHA256 校验不匹配: 期望 {expectedHash}, 实际 {actualHash}");
+            }
+            return ok;
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Warn("SHA256 校验获取失败，跳过校验", ex);
+            return true;
+        }
+    }
+
+    public static string? ParseExpectedSha256(string sumsContent, string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(sumsContent) || string.IsNullOrWhiteSpace(fileName)) return null;
+        foreach (var rawLine in sumsContent.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var line = rawLine.Trim();
+            if (line.Length < 64) continue;
+            var parts = line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2) continue;
+            var hash = parts[0].Trim();
+            var name = parts[^1].Trim().TrimStart('*');
+            if (hash.Length == 64 && name.Equals(fileName, StringComparison.OrdinalIgnoreCase))
+            {
+                return hash;
+            }
+        }
+        return null;
+    }
+
+    public static bool CanWriteToCurrentDirectory()
+    {
+        try
+        {
+            var currentExe = Environment.ProcessPath;
+            var dir = Path.GetDirectoryName(currentExe);
+            if (string.IsNullOrWhiteSpace(dir)) return false;
+            var probe = Path.Combine(dir, $".pillux_write_probe_{Guid.NewGuid():N}.tmp");
+            File.WriteAllText(probe, "ok");
+            File.Delete(probe);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     /// <summary>
     /// 丝滑静默热替换：退出当前进程 -> 自动覆盖当前 exe -> 瞬间拉起新版，无需手动停止或走安装向导。
+    /// 若安装目录无写权限（如 Program Files），返回 false 以便回退到安装向导。
     /// </summary>
     public static bool LaunchSeamlessSelfReplace(string downloadedNewExePath)
     {
         var currentExe = Environment.ProcessPath;
         if (string.IsNullOrWhiteSpace(currentExe) || !File.Exists(downloadedNewExePath))
             return false;
+
+        if (!CanWriteToCurrentDirectory())
+        {
+            AppLogger.Warn($"当前目录无写权限，热替换跳过，将回退至安装程序: {currentExe}");
+            return false;
+        }
 
         try
         {

@@ -320,7 +320,14 @@
                                         </StackPanel>
                                         <ComboBox x:Name="HotKeyCombo" Width="170" HorizontalAlignment="Right" Style="{StaticResource CleanComboBox}" SelectionChanged="Combo_SelectionChanged"/>
                                     </Grid>
-                                    <TextBlock Text="内置直达快捷键：Alt+Shift+V 直达剪贴板 · Alt+Shift+N 直达便签 · Ctrl+1~5 切页 · Esc 收起" Foreground="{DynamicResource ThemeTextSecondaryBrush}" FontSize="10.5" TextWrapping="Wrap"/>
+                                    <Grid Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <TextBlock Text="启用直达快捷键（Alt+Shift+V / Alt+Shift+N）" Style="{StaticResource RowLabel}"/>
+                                            <TextBlock Text="一键直达剪贴板或快捷便签；若与其他软件冲突可在此关闭" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="10.5" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                        <CheckBox x:Name="EnableDirectHotKeysCheck" HorizontalAlignment="Right" Style="{StaticResource PilluxSwitch}" Checked="SettingControl_Changed" Unchecked="SettingControl_Changed"/>
+                                    </Grid>
+                                    <TextBlock Text="面板内快捷键：Ctrl+1~6 快速切页 · Esc 收起面板" Foreground="{DynamicResource ThemeTextSecondaryBrush}" FontSize="10.5" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
 

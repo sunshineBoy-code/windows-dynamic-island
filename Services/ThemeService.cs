@@ -147,25 +147,32 @@ public static class ThemeService
             res["ThemeSurfaceBrush"] = p.BackgroundBrush;
             res["ThemeBorderBrush"] = p.BorderBrush;
             res["ThemeAccentLineBrush"] = p.AccentLineBrush;
-            res["ThemeCardBgBrush"] = new SolidColorBrush(p.CardBg);
-            res["ThemeCardBorderBrush"] = new SolidColorBrush(p.CardBorder);
-            res["ThemeControlBgBrush"] = new SolidColorBrush(p.ControlBg);
-            res["ThemeActiveTabBrush"] = new SolidColorBrush(p.ActiveTabBg);
-            res["ThemeTextPrimaryBrush"] = new SolidColorBrush(p.TextPrimary);
-            res["ThemeTextSecondaryBrush"] = new SolidColorBrush(p.TextSecondary);
-            res["ThemeTextMutedBrush"] = new SolidColorBrush(p.TextMuted);
-            res["ThemeAccentBrush"] = new SolidColorBrush(p.AccentColor);
-            res["ThemePlayBtnBgBrush"] = new SolidColorBrush(p.PlayBtnBg);
-            res["ThemePlayBtnFgBrush"] = new SolidColorBrush(p.PlayBtnFg);
-            res["ThemeTrackBgBrush"] = new SolidColorBrush(p.IsLight ? Color.FromArgb(30, 0, 0, 0) : Color.FromArgb(38, 255, 255, 255));
-            res["ThemeHoverBgBrush"] = new SolidColorBrush(p.IsLight ? Color.FromArgb(20, 0, 0, 0) : Color.FromArgb(32, 255, 255, 255));
-            res["ThemeSidebarBgBrush"] = new SolidColorBrush(p.IsLight ? Color.FromArgb(130, 240, 242, 247) : Color.FromArgb(14, 255, 255, 255));
-            res["ThemeBadgeTextBrush"] = new SolidColorBrush(p.IsLight ? Color.FromRgb(0, 102, 204) : Color.FromRgb(125, 211, 252));
-            res["ThemeBadgeBgBrush"] = new SolidColorBrush(p.IsLight ? Color.FromArgb(26, 0, 122, 255) : Color.FromArgb(38, 56, 189, 248));
-            res["ThemeGreenTextBrush"] = new SolidColorBrush(p.IsLight ? Color.FromRgb(22, 130, 74) : Color.FromRgb(110, 231, 183));
-            res["ThemeGreenBgBrush"] = new SolidColorBrush(p.IsLight ? Color.FromArgb(28, 22, 163, 74) : Color.FromArgb(38, 52, 211, 153));
+            res["ThemeCardBgBrush"] = MakeFrozen(p.CardBg);
+            res["ThemeCardBorderBrush"] = MakeFrozen(p.CardBorder);
+            res["ThemeControlBgBrush"] = MakeFrozen(p.ControlBg);
+            res["ThemeActiveTabBrush"] = MakeFrozen(p.ActiveTabBg);
+            res["ThemeTextPrimaryBrush"] = MakeFrozen(p.TextPrimary);
+            res["ThemeTextSecondaryBrush"] = MakeFrozen(p.TextSecondary);
+            res["ThemeTextMutedBrush"] = MakeFrozen(p.TextMuted);
+            res["ThemeAccentBrush"] = MakeFrozen(p.AccentColor);
+            res["ThemePlayBtnBgBrush"] = MakeFrozen(p.PlayBtnBg);
+            res["ThemePlayBtnFgBrush"] = MakeFrozen(p.PlayBtnFg);
+            res["ThemeTrackBgBrush"] = MakeFrozen(p.IsLight ? Color.FromArgb(30, 0, 0, 0) : Color.FromArgb(38, 255, 255, 255));
+            res["ThemeHoverBgBrush"] = MakeFrozen(p.IsLight ? Color.FromArgb(20, 0, 0, 0) : Color.FromArgb(32, 255, 255, 255));
+            res["ThemeSidebarBgBrush"] = MakeFrozen(p.IsLight ? Color.FromArgb(130, 240, 242, 247) : Color.FromArgb(14, 255, 255, 255));
+            res["ThemeBadgeTextBrush"] = MakeFrozen(p.IsLight ? Color.FromRgb(0, 102, 204) : Color.FromRgb(125, 211, 252));
+            res["ThemeBadgeBgBrush"] = MakeFrozen(p.IsLight ? Color.FromArgb(26, 0, 122, 255) : Color.FromArgb(38, 56, 189, 248));
+            res["ThemeGreenTextBrush"] = MakeFrozen(p.IsLight ? Color.FromRgb(22, 130, 74) : Color.FromRgb(110, 231, 183));
+            res["ThemeGreenBgBrush"] = MakeFrozen(p.IsLight ? Color.FromArgb(28, 22, 163, 74) : Color.FromArgb(38, 52, 211, 153));
         }
         return p;
+    }
+
+    public static SolidColorBrush MakeFrozen(Color color)
+    {
+        var b = new SolidColorBrush(color);
+        b.Freeze();
+        return b;
     }
 
     private static LinearGradientBrush MakeVerticalBg(Color top, Color bottom)

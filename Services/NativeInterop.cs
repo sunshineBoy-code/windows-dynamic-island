@@ -59,6 +59,39 @@ public static class NativeInterop
     [DllImport("psapi.dll")]
     private static extern bool EmptyWorkingSet(nint hProcess);
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern nint MonitorFromPoint(NativePoint pt, uint dwFlags);
+
+    [DllImport("shcore.dll")]
+    private static extern int GetDpiForMonitor(nint hmonitor, int dpiType, out uint dpiX, out uint dpiY);
+
+    /// <summary>
+    /// 按目标物理坐标所在显示器独立查询 Per-Monitor DPI 缩放比，解决多屏异构 DPI 偏移问题。
+    /// </summary>
+    public static (double ScaleX, double ScaleY) GetMonitorDpiScale(int physicalX, int physicalY)
+    {
+        try
+        {
+            var hMon = MonitorFromPoint(new NativePoint { X = physicalX, Y = physicalY }, 2u); // MONITOR_DEFAULTTONEAREST
+            if (hMon != 0 && GetDpiForMonitor(hMon, 0 /* MDT_EFFECTIVE_DPI */, out var dpiX, out var dpiY) == 0 && dpiX > 0 && dpiY > 0)
+            {
+                return (dpiX / 96.0, dpiY / 96.0);
+            }
+        }
+        catch
+        {
+            // ignore
+        }
+        return (1.0, 1.0);
+    }
+
     public static void BringWindowToFront(nint hwnd)
     {
         if (hwnd == 0) return;
