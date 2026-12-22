@@ -41,6 +41,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private static readonly LinearGradientBrush FrozenHudBatteryBrush = CreateFrozenGradient(Color.FromRgb(52, 211, 153), Color.FromRgb(45, 212, 191));
     private static readonly LinearGradientBrush FrozenHudBrightnessBrush = CreateFrozenGradient(Color.FromRgb(251, 191, 36), Color.FromRgb(253, 224, 71));
     private static readonly LinearGradientBrush FrozenHudVolumeBrush = CreateFrozenGradient(Color.FromRgb(0, 122, 255), Color.FromRgb(90, 200, 250));
+    private static readonly LinearGradientBrush FrozenAiActiveLineBrush = CreateFrozenGradient(Color.FromRgb(0, 122, 255), Color.FromRgb(52, 199, 89));
 
     private static SolidColorBrush CreateFrozenBrush(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
     private static LinearGradientBrush CreateFrozenGradient(Color c1, Color c2)
@@ -62,6 +63,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private readonly ObservableCollection<ProcessMemoryItem> _memRanking = [];
     private readonly ObservableCollection<TcpPortItem> _tcpPorts = [];
     private readonly ObservableCollection<AiSessionInfo> _aiSessions = [];
+    private readonly Queue<int> _cpuHistory = new();
+    private bool _hasActiveAiSession;
+    private bool _isAiGlowAnimating;
 
     private readonly DispatcherTimer _pollTimer;
     private readonly DispatcherTimer _eqTimer;
@@ -477,6 +481,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             ClipPreviewTextScroll.Visibility = Visibility.Visible;
             ClipPreviewFullText.Text = "任意位置按 Ctrl+C 复制后将自动记录，点击左侧条目可在此预览全文或高清原图。";
             ClipOcrBtn.Visibility = Visibility.Collapsed;
+            ClipToShelfBtn.Visibility = Visibility.Collapsed;
             ClipPreviewStarBtn.Content = "☆";
             return;
         }
@@ -487,10 +492,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         if (entry.HasImage && !string.IsNullOrEmpty(entry.ImagePath) && File.Exists(entry.ImagePath))
         {
-            ClipPreviewImage.Source = ClipboardHistoryService.LoadFullImage(entry.ImagePath) ?? entry.Thumbnail;
+            // 按 640px 缩放解码用于预览，内存直降 90%+，点「复制内容」时再读取原图
+            ClipPreviewImage.Source = ClipboardHistoryService.LoadPreviewImage(entry.ImagePath) ?? entry.Thumbnail;
             ClipPreviewImage.Visibility = Visibility.Visible;
             ClipPreviewTextScroll.Visibility = Visibility.Collapsed;
             ClipOcrBtn.Visibility = Visibility.Visible;
+            ClipToShelfBtn.Visibility = Visibility.Visible;
         }
         else
         {
@@ -498,6 +505,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             ClipPreviewTextScroll.Visibility = Visibility.Visible;
             ClipPreviewFullText.Text = entry.Content;
             ClipOcrBtn.Visibility = Visibility.Collapsed;
+            ClipToShelfBtn.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -796,7 +804,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         AiEmptyLeftHint.Visibility = _aiSessions.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var activeOne = _aiSessions.FirstOrDefault(x => x.IsActive);
-        NavAiDot.Visibility = activeOne != null ? Visibility.Visible : Visibility.Collapsed;
+        _hasActiveAiSession = activeOne != null;
+        NavAiDot.Visibility = _hasActiveAiSession ? Visibility.Visible : Visibility.Collapsed;
 
         if (activeOne != null)
         {
@@ -804,6 +813,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             TopAiBannerText.Text = activeOne.Title;
         }
         UpdateTopAiBannerVisibility();
+        RefreshVisualState();
 
         if (_selectedAiSession == null || !_aiSessions.Any(x => x.Provider == _selectedAiSession.Provider && x.Title == _selectedAiSession.Title))
         {
@@ -850,6 +860,48 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         _tcpPorts.Clear();
         foreach (var p in portList) _tcpPorts.Add(p);
+    }
+
+    private void PushCpuSparklineSample(int cpuPercent)
+    {
+        _cpuHistory.Enqueue(Math.Clamp(cpuPercent, 0, 100));
+        while (_cpuHistory.Count > 24) _cpuHistory.Dequeue();
+
+        var pts = new PointCollection(_cpuHistory.Count);
+        const double w = 186.0;
+        const double h = 18.0;
+        int i = 0;
+        int n = Math.Max(1, _cpuHistory.Count - 1);
+        foreach (var v in _cpuHistory)
+        {
+            double x = (_cpuHistory.Count == 1) ? w : (i / (double)n) * w;
+            double y = h - (v / 100.0) * (h - 2) - 1;
+            pts.Add(new Point(x, y));
+            i++;
+        }
+        pts.Freeze();
+        CpuSparkline.Points = pts;
+    }
+
+    private void UpdateAiBarBreathing(bool active)
+    {
+        if (active && !_isAiGlowAnimating)
+        {
+            _isAiGlowAnimating = true;
+            var anim = new DoubleAnimation(0.4, 1.0, TimeSpan.FromMilliseconds(900))
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+            };
+            DockedAccentLine.BeginAnimation(OpacityProperty, anim);
+        }
+        else if (!active && _isAiGlowAnimating)
+        {
+            _isAiGlowAnimating = false;
+            DockedAccentLine.BeginAnimation(OpacityProperty, null);
+            DockedAccentLine.Opacity = 1.0;
+        }
     }
 
     private void UpdateMemoryRing(int percent, double usedGb, double totalGb)
@@ -936,6 +988,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 NetDownText.Text = $"↓ {FormatSpeed(perf.DownloadBytesPerSec)}";
                 NetUpText.Text = $"↑ {FormatSpeed(perf.UploadBytesPerSec)}";
                 UpdateMemoryRing(perf.MemoryPercent, perf.UsedMemoryGb, perf.TotalMemoryGb);
+                PushCpuSparklineSample(perf.CpuPercent);
+            }
+
+            // 每 10 轮（约 5~10 秒）静默刷新一次 AI 活跃状态，驱动顶部细条呼吸微光
+            if (_pollTickCount % 10 == 0)
+            {
+                _ = RefreshAiSessionsAsync();
             }
 
             if (micMuted.HasValue && micMuted.Value != _micMuted)
@@ -1113,16 +1172,25 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             {
                 DockedAccentLine.Background = FrozenMuteLineBrush;
                 DockedAccentLine.Width = 42;
+                UpdateAiBarBreathing(false);
+            }
+            else if (_hasActiveAiSession)
+            {
+                DockedAccentLine.Background = FrozenAiActiveLineBrush;
+                DockedAccentLine.Width = 62;
+                UpdateAiBarBreathing(true);
             }
             else if (_media.HasSession && _media.IsPlaying && _cachedMediaAccentBrush != null)
             {
                 DockedAccentLine.Background = _cachedMediaAccentBrush;
                 DockedAccentLine.Width = 54;
+                UpdateAiBarBreathing(false);
             }
             else
             {
                 DockedAccentLine.Background = ThemeService.GetPalette(_settings.ThemePreset).AccentLineBrush;
                 DockedAccentLine.Width = 44;
+                UpdateAiBarBreathing(false);
             }
 
             double dockW = _settings.DockedBarWidth;
@@ -1540,6 +1608,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (_selectedClipEntry?.ImagePath == null) return;
         await RunOcrAndCopyAsync(_selectedClipEntry.ImagePath);
+    }
+
+    private void ClipToShelfBtn_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (_selectedClipEntry?.ImagePath == null || !File.Exists(_selectedClipEntry.ImagePath)) return;
+        AddPathToShelf(_selectedClipEntry.ImagePath, isFromDownload: false);
+        SwitchToTab("shelf");
     }
 
     private void ClipPreviewStarBtn_Click(object sender, RoutedEventArgs e)

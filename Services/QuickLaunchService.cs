@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Drawing;
 using System.IO;
 using System.Text.Json;
@@ -12,6 +13,7 @@ namespace DynamicIsland.Services;
 public static class QuickLaunchService
 {
     private static readonly string AppsFile = Path.Combine(SettingsService.DataDirectory, "apps.json");
+    private static readonly ConcurrentDictionary<string, ImageSource?> IconCache = new(StringComparer.OrdinalIgnoreCase);
 
     public static List<QuickAppItem> Load()
     {
@@ -59,21 +61,32 @@ public static class QuickLaunchService
         var resolved = ResolveExecutablePath(exePath);
         if (string.IsNullOrEmpty(resolved) || !File.Exists(resolved)) return null;
 
+        if (IconCache.TryGetValue(resolved, out var cached))
+            return cached;
+
+        if (IconCache.Count > 120) IconCache.Clear();
+
+        ImageSource? extracted = null;
         try
         {
             using var icon = Icon.ExtractAssociatedIcon(resolved);
-            if (icon == null) return null;
-            var source = Imaging.CreateBitmapSourceFromHIcon(
-                icon.Handle,
-                Int32Rect.Empty,
-                BitmapSizeOptions.FromWidthAndHeight(32, 32));
-            source.Freeze();
-            return source;
+            if (icon != null)
+            {
+                var source = Imaging.CreateBitmapSourceFromHIcon(
+                    icon.Handle,
+                    Int32Rect.Empty,
+                    BitmapSizeOptions.FromWidthAndHeight(32, 32));
+                source.Freeze();
+                extracted = source;
+            }
         }
         catch
         {
-            return null;
+            extracted = null;
         }
+
+        IconCache[resolved] = extracted;
+        return extracted;
     }
 
     private static string? ResolveExecutablePath(string rawPath)

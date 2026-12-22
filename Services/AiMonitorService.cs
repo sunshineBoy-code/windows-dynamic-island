@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
@@ -30,6 +31,9 @@ public sealed class AiSessionInfo
 /// </summary>
 public static class AiMonitorService
 {
+    private sealed record CachedTranscript(DateTime LastWriteUtc, long FileLength, string Title, List<AiActivityStep> Steps, List<string> RecentFiles);
+    private static readonly ConcurrentDictionary<string, CachedTranscript> TranscriptCache = new(StringComparer.OrdinalIgnoreCase);
+
     private static readonly (string ProcName, string DisplayName, string ColorHex)[] KnownAiIdes =
     [
         ("Antigravity", "Antigravity", "#38BDF8"),
@@ -220,13 +224,20 @@ public static class AiMonitorService
 
     private static (string Title, List<AiActivityStep> Steps, List<string> RecentFiles) ParseRecentTranscriptLines(string filePath)
     {
-        var steps = new List<AiActivityStep>();
-        var files = new List<string>();
-        string title = string.Empty;
-
         try
         {
-            // 仅读取文件尾部最多 48KB，极速零卡顿
+            var fi = new FileInfo(filePath);
+            if (TranscriptCache.TryGetValue(filePath, out var cached)
+                && cached.LastWriteUtc == fi.LastWriteTimeUtc
+                && cached.FileLength == fi.Length)
+            {
+                return (cached.Title, cached.Steps, cached.RecentFiles);
+            }
+
+            var steps = new List<AiActivityStep>();
+            var files = new List<string>();
+            string title = string.Empty;
+
             using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             long len = fs.Length;
             long offset = Math.Max(0, len - 49152);
@@ -251,7 +262,6 @@ public static class AiMonitorService
                         timeLabel = parsedTs.ToLocalTime().ToString("HH:mm");
                     }
 
-                    // 提取工具调用或消息摘要
                     string? summary = ExtractSummary(root, files);
                     if (!string.IsNullOrWhiteSpace(summary))
                     {
@@ -264,23 +274,23 @@ public static class AiMonitorService
                         });
                     }
                 }
-                catch
-                {
-                    // skip malformed partial line
-                }
+                catch { }
             }
+
+            if (steps.Count == 0)
+            {
+                steps.Add(new AiActivityStep { Icon = "✦", Description = "会话已就绪，等待下一步操作", TimeLabel = DateTime.Now.ToString("HH:mm") });
+            }
+
+            var distinctFiles = files.Distinct(StringComparer.OrdinalIgnoreCase).Take(6).ToList();
+            if (TranscriptCache.Count > 30) TranscriptCache.Clear();
+            TranscriptCache[filePath] = new CachedTranscript(fi.LastWriteTimeUtc, fi.Length, title, steps, distinctFiles);
+            return (title, steps, distinctFiles);
         }
         catch
         {
-            // ignore
+            return (string.Empty, [new AiActivityStep { Icon = "✦", Description = "会话已就绪", TimeLabel = DateTime.Now.ToString("HH:mm") }], []);
         }
-
-        if (steps.Count == 0)
-        {
-            steps.Add(new AiActivityStep { Icon = "✦", Description = "会话已就绪，等待下一步操作", TimeLabel = DateTime.Now.ToString("HH:mm") });
-        }
-
-        return (title, steps, files.Distinct(StringComparer.OrdinalIgnoreCase).Take(6).ToList());
     }
 
     private static string? ExtractSummary(JsonElement root, List<string> files)

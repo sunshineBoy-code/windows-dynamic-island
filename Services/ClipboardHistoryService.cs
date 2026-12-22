@@ -119,6 +119,8 @@ public static class ClipboardHistoryService
         }
     }
 
+    public static BitmapImage? LoadPreviewImage(string path) => LoadBitmap(path, decodeWidth: 640);
+
     public static BitmapImage? LoadFullImage(string path) => LoadBitmap(path, decodeWidth: 0);
 
     public static void DeleteImageFile(string? path)
