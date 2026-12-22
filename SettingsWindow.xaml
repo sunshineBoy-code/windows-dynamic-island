@@ -136,8 +136,9 @@
         </Border.BorderBrush>
         <Border.Background>
             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#FA11141C" Offset="0"/>
-                <GradientStop Color="#FC090B10" Offset="1"/>
+                <GradientStop Color="#F418223C" Offset="0"/>
+                <GradientStop Color="#F61A1836" Offset="0.55"/>
+                <GradientStop Color="#F8131428" Offset="1"/>
             </LinearGradientBrush>
         </Border.Background>
         <Border.Effect>
@@ -244,7 +245,7 @@
                                                     <GradientStop Color="#AAA855F7" Offset="1"/>
                                                 </LinearGradientBrush>
                                             </Border.BorderBrush>
-                                            <Border Height="2" Width="46" CornerRadius="1" VerticalAlignment="Bottom" Margin="0,0,0,1.5">
+                                            <Border x:Name="PreviewAccentLine" Height="2" Width="46" CornerRadius="1" VerticalAlignment="Bottom" Margin="0,0,0,1.5">
                                                 <Border.Background>
                                                     <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
                                                         <GradientStop Color="#38BDF8" Offset="0"/>
@@ -268,7 +269,12 @@
                                 <!-- 左卡：细条尺寸与灵敏度 -->
                                 <Border Grid.Column="0" Style="{StaticResource BentoCard}">
                                     <StackPanel>
-                                        <TextBlock Text="细条尺寸与灵敏度" Style="{StaticResource CardHeading}"/>
+                                        <TextBlock Text="主题配色与细条尺寸" Style="{StaticResource CardHeading}"/>
+
+                                        <Grid Margin="0,0,0,10">
+                                            <TextBlock Text="外观主题色" Style="{StaticResource RowLabel}"/>
+                                            <ComboBox x:Name="ThemeCombo" Width="136" HorizontalAlignment="Right" Style="{StaticResource CleanComboBox}" SelectionChanged="Combo_SelectionChanged"/>
+                                        </Grid>
 
                                         <Grid Margin="0,0,0,10">
                                             <TextBlock Text="空闲自动收纳为顶部细条" Style="{StaticResource RowLabel}"/>

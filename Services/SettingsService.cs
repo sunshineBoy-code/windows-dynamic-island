@@ -7,6 +7,7 @@ namespace DynamicIsland.Services;
 public sealed class AppSettings
 {
     // 外观与收纳
+    public string ThemePreset { get; set; } = "Nebula"; // "Nebula" | "Aurora" | "Sunset" | "Frost"
     public bool AutoDockIdle { get; set; } = true;
     public int DockedBarWidth { get; set; } = 132;
     public int DockedBarHeight { get; set; } = 7;
@@ -90,6 +91,7 @@ public static class SettingsService
 
     private static void Normalize(AppSettings s)
     {
+        if (string.IsNullOrWhiteSpace(s.ThemePreset)) s.ThemePreset = "Nebula";
         s.DockedBarWidth = Math.Clamp(s.DockedBarWidth, 80, 240);
         s.DockedBarHeight = Math.Clamp(s.DockedBarHeight, 4, 14);
         s.HoverExpandDelayMs = Math.Clamp(s.HoverExpandDelayMs, 50, 400);

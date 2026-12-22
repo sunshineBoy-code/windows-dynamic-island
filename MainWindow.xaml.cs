@@ -44,7 +44,6 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _leaveCollapseTimer;
     private readonly DispatcherTimer _hudHideTimer;
     private readonly DispatcherTimer _toastHideTimer;
-    private readonly DispatcherTimer _pomodoroTimer;
 
     private AppSettings _settings = new();
     private SettingsWindow? _settingsWindow;
@@ -77,9 +76,6 @@ public partial class MainWindow : Window
     private int? _lastBrightness;
     private string? _lastAudioDeviceName;
 
-    private int _pomodoroSeconds = 25 * 60;
-    private bool _pomodoroRunning;
-
     public MainWindow()
     {
         InitializeComponent();
@@ -96,6 +92,7 @@ public partial class MainWindow : Window
         LoadQuickApps();
         LoadPersistedClipboard();
         LoadNotes();
+        ApplyThemePalette();
         UpdateTabHighlight();
 
         _downloadsWatcher = new DownloadsWatcherService(OnBrowserDownloadCompleted);
@@ -147,9 +144,14 @@ public partial class MainWindow : Window
             _isToastVisible = false;
             RefreshVisualState();
         };
+    }
 
-        _pomodoroTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _pomodoroTimer.Tick += (_, _) => TickPomodoro();
+    private void ApplyThemePalette()
+    {
+        var palette = ThemeService.GetPalette(_settings.ThemePreset);
+        IslandBorder.Background = palette.BackgroundBrush;
+        IslandBorder.BorderBrush = palette.BorderBrush;
+        IslandShadow.Color = palette.ShadowColor;
     }
 
     private bool IsUserTyping() => NoteEditorBox.IsKeyboardFocusWithin || ClipSearchBox.IsKeyboardFocusWithin;
@@ -274,6 +276,7 @@ public partial class MainWindow : Window
             Show();
         }
         RegisterConfiguredHotKeys();
+        ApplyThemePalette();
         PositionTopCenter();
         RebuildTrayMonitorsMenu();
         RefreshVisualState();
@@ -727,25 +730,37 @@ public partial class MainWindow : Window
 
         ShowToast("↑", "发现新版", $"v{result.LatestVersion}", isAccentBlue: true, durationSeconds: 2.5);
         var answer = MessageBox.Show(
-            $"发现新版本 v{result.LatestVersion}（当前版本 v{result.CurrentVersion}）\n\n是否立即在应用内下载并启动更新安装？",
+            $"发现新版本 v{result.LatestVersion}（当前版本 v{result.CurrentVersion}）\n\n点击「是」将在后台下载并自动静默替换重启，无需手动停止或走安装向导。",
             "Pillux - 发现更新",
             MessageBoxButton.YesNo,
             MessageBoxImage.Information);
 
         if (answer != MessageBoxResult.Yes) return;
 
-        if (!string.IsNullOrWhiteSpace(result.InstallerDownloadUrl))
+        // 优先使用便携单文件实现“零打断热替换重启”
+        var targetDownload = !string.IsNullOrWhiteSpace(result.PortableDownloadUrl)
+            ? result.PortableDownloadUrl
+            : result.InstallerDownloadUrl;
+
+        if (!string.IsNullOrWhiteSpace(targetDownload))
         {
             _isDownloadingUpdate = true;
             var progress = new Progress<int>(pct => ShowHud("⬇", pct, HudStyle.Volume, autoHide: false));
             ShowHud("⬇", 0, HudStyle.Volume, autoHide: false);
-            var localExe = await UpdateService.DownloadInstallerAsync(result.InstallerDownloadUrl, progress);
+            var localExe = await UpdateService.DownloadFileAsync(targetDownload, progress);
             _isDownloadingUpdate = false;
             _isHudVisible = false;
             RefreshVisualState();
 
             if (!string.IsNullOrEmpty(localExe) && File.Exists(localExe))
             {
+                if (!string.IsNullOrWhiteSpace(result.PortableDownloadUrl) &&
+                    UpdateService.LaunchSeamlessSelfReplace(localExe))
+                {
+                    ShutdownApp();
+                    return;
+                }
+
                 try { Process.Start(new ProcessStartInfo(localExe) { UseShellExecute = true }); return; }
                 catch { }
             }
@@ -759,7 +774,7 @@ public partial class MainWindow : Window
     private async Task RefreshSystemInsightsAsync()
     {
         var (memList, portList) = await Task.Run(() =>
-            (SystemInsightsService.GetTopMemoryProcesses(6), SystemInsightsService.GetListeningTcpPorts(10)));
+            (SystemInsightsService.GetTopMemoryProcesses(9), SystemInsightsService.GetListeningTcpPorts(12)));
 
         _memRanking.Clear();
         foreach (var m in memList) _memRanking.Add(m);
@@ -965,15 +980,10 @@ public partial class MainWindow : Window
                 DockedAccentLine.Background = new LinearGradientBrush(c1, c2, 0);
                 DockedAccentLine.Width = 54;
             }
-            else if (_pomodoroRunning)
-            {
-                DockedAccentLine.Background = new SolidColorBrush(Color.FromRgb(251, 146, 60));
-                DockedAccentLine.Width = 44;
-            }
             else
             {
-                DockedAccentLine.Background = new SolidColorBrush(Color.FromArgb(56, 255, 255, 255));
-                DockedAccentLine.Width = 34;
+                DockedAccentLine.Background = ThemeService.GetPalette(_settings.ThemePreset).AccentLineBrush;
+                DockedAccentLine.Width = 44;
             }
 
             double dockW = _settings.DockedBarWidth;
@@ -989,26 +999,15 @@ public partial class MainWindow : Window
         {
             IdleView.Visibility = Visibility.Collapsed;
             CompactMediaView.Visibility = Visibility.Visible;
-            CompactTimerPill.Visibility = _pomodoroRunning ? Visibility.Visible : Visibility.Collapsed;
-            CompactTimerText.Text = FormatDuration(_pomodoroSeconds);
-            AnimateIsland(_pomodoroRunning ? 324 : 260, 40, new CornerRadius(20), topMargin: 8, isDockedBar: false);
+            AnimateIsland(260, 40, new CornerRadius(20), topMargin: 8, isDockedBar: false);
             return;
         }
 
         CompactMediaView.Visibility = Visibility.Collapsed;
         IdleView.Visibility = Visibility.Visible;
-        if (_pomodoroRunning)
-        {
-            IdleRightBadge.Text = $"🍅 {FormatDuration(_pomodoroSeconds)}";
-            IdleRightBadge.Foreground = new SolidColorBrush(Color.FromRgb(251, 146, 60));
-            AnimateIsland(210, 38, new CornerRadius(19), topMargin: 8, isDockedBar: false);
-        }
-        else
-        {
-            IdleRightBadge.Text = "Pillux";
-            IdleRightBadge.Foreground = new SolidColorBrush(Color.FromArgb(115, 255, 255, 255));
-            AnimateIsland(166, 38, new CornerRadius(19), topMargin: 8, isDockedBar: false);
-        }
+        IdleRightBadge.Text = "Pillux";
+        IdleRightBadge.Foreground = new SolidColorBrush(Color.FromArgb(140, 255, 255, 255));
+        AnimateIsland(166, 38, new CornerRadius(19), topMargin: 8, isDockedBar: false);
     }
 
     private void AnimateIsland(double targetWidth, double targetHeight, CornerRadius targetRadius, double topMargin, bool isDockedBar)
@@ -1055,25 +1054,6 @@ public partial class MainWindow : Window
         EqBar2.Height = 3 + levels[1] * 11;
         EqBar3.Height = 3 + levels[2] * 11;
         EqBar4.Height = 3 + levels[3] * 11;
-    }
-
-    private void TickPomodoro()
-    {
-        if (_pomodoroSeconds <= 1)
-        {
-            _pomodoroSeconds = 0;
-            _pomodoroRunning = false;
-            _pomodoroTimer.Stop();
-            TimerToggleBtn.Content = "开始专注";
-            ShowToast("🍅", "专注完成", "休息一下吧！", isAccentBlue: false, durationSeconds: 3.0);
-        }
-        else
-        {
-            _pomodoroSeconds--;
-        }
-        TimerBigText.Text = FormatDuration(_pomodoroSeconds);
-        CompactTimerText.Text = FormatDuration(_pomodoroSeconds);
-        if (!_isExpanded) RefreshVisualState();
     }
 
     private static string FormatDuration(double secs)
@@ -1348,33 +1328,7 @@ public partial class MainWindow : Window
         TabClipBtn.Content = _allClipboardItems.Count > 0 ? $"📋 剪贴板 ({_allClipboardItems.Count})" : "📋 剪贴板";
     }
 
-    // 番茄钟 & 系统洞察
-    private void TimerToggleBtn_Click(object sender, RoutedEventArgs e)
-    {
-        if (_pomodoroRunning)
-        {
-            _pomodoroRunning = false;
-            _pomodoroTimer.Stop();
-            TimerToggleBtn.Content = "继续专注";
-        }
-        else
-        {
-            if (_pomodoroSeconds <= 0) _pomodoroSeconds = 25 * 60;
-            _pomodoroRunning = true;
-            _pomodoroTimer.Start();
-            TimerToggleBtn.Content = "暂停";
-        }
-    }
-
-    private void TimerResetBtn_Click(object sender, RoutedEventArgs e)
-    {
-        _pomodoroRunning = false;
-        _pomodoroTimer.Stop();
-        _pomodoroSeconds = 25 * 60;
-        TimerBigText.Text = FormatDuration(_pomodoroSeconds);
-        TimerToggleBtn.Content = "开始专注";
-    }
-
+    // 系统洞察
     private void RefreshInsightsBtn_Click(object sender, RoutedEventArgs e) => _ = RefreshSystemInsightsAsync();
 
     private void KillProcessBtn_Click(object sender, RoutedEventArgs e)

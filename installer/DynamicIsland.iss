@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "2.0.0"
+  #define MyAppVersion "2.1.0"
 #endif
 
 [Setup]
@@ -7,7 +7,6 @@ AppId={{8E9D5C42-4B7A-4F62-9F22-5A6C1B2D7E31}
 AppName=Pillux
 AppVersion={#MyAppVersion}
 AppPublisher=Pillux
-AppMutex=Global\Pillux_SingleInstance_Mutex
 CloseApplications=force
 CloseApplicationsFilter=Pillux.exe,DynamicIsland.exe
 DefaultDirName={autopf}\Pillux
@@ -79,3 +78,14 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\Pillux.exe"; Description: "立即运行 Pillux"; Flags: nowait postinstall skipifsilent
+
+[Code]
+function InitializeSetup(): Boolean;
+var
+  ResultCode: Integer;
+begin
+  // 安装前静默关闭正在运行的旧版进程，无需手动停止也不再弹拦截提示框
+  Exec('taskkill.exe', '/F /IM Pillux.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec('taskkill.exe', '/F /IM DynamicIsland.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := True;
+end;

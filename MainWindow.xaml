@@ -67,13 +67,14 @@
                 </ContextMenu>
             </Border.ContextMenu>
             <Border.Background>
-                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                    <GradientStop Color="#FA151820" Offset="0"/>
-                    <GradientStop Color="#FC050608" Offset="1"/>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#F01E294A" Offset="0"/>
+                    <GradientStop Color="#F4221E44" Offset="0.55"/>
+                    <GradientStop Color="#F6181834" Offset="1"/>
                 </LinearGradientBrush>
             </Border.Background>
             <Border.Effect>
-                <DropShadowEffect Color="Black" BlurRadius="22" ShadowDepth="6" Opacity="0.68"/>
+                <DropShadowEffect x:Name="IslandShadow" Color="#1C1844" BlurRadius="24" ShadowDepth="6" Opacity="0.72"/>
             </Border.Effect>
 
             <Grid>
@@ -139,9 +140,6 @@
                                VerticalAlignment="Center"/>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border x:Name="CompactTimerPill" Background="#28F97316" CornerRadius="8" Padding="6,2" Margin="0,0,8,0" Visibility="Collapsed">
-                            <TextBlock x:Name="CompactTimerText" Text="25:00" Foreground="#FB923C" FontSize="10" FontWeight="Bold"/>
-                        </Border>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Height="14">
                             <Border x:Name="EqBar1" Width="2.5" Height="6" Background="#38BDF8" CornerRadius="1.5" VerticalAlignment="Bottom" Margin="0,0,2,0"/>
                             <Border x:Name="EqBar2" Width="2.5" Height="12" Background="#A78BFA" CornerRadius="1.5" VerticalAlignment="Bottom" Margin="0,0,2,0"/>
@@ -487,29 +485,9 @@
                         </Grid>
                     </Grid>
 
-                    <!-- Tab 4：系统概览（番茄钟 + 内存占用排行 + 本机 TCP 端口速查） -->
+                    <!-- Tab 4：系统概览（内存占用排行 + 本机 TCP 端口速查） -->
                     <Grid x:Name="SystemPanel" Grid.Row="1" Visibility="Collapsed">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-
-                        <!-- 顶部：内嵌番茄钟条 -->
-                        <Border Background="#10FFFFFF" BorderBrush="#16FFFFFF" BorderThickness="1" CornerRadius="11" Padding="12,6" Margin="0,0,0,8">
-                            <Grid>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="🍅 番茄专注" Foreground="#FDBA74" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                    <TextBlock x:Name="TimerBigText" Text="25:00" Foreground="White" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <Button x:Name="TimerToggleBtn" Content="开始专注" Padding="12,4" Background="#F97316" Foreground="White" Style="{StaticResource PillTabButton}" Click="TimerToggleBtn_Click"/>
-                                    <Button Content="↺" Width="24" Height="24" Margin="6,0,0,0" Background="#1AFFFFFF" Style="{StaticResource IconCircleButton}" Click="TimerResetBtn_Click" ToolTip="重置"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-
-                        <!-- 下方双栏：左=内存排行，右=TCP 监听端口 -->
-                        <Grid Grid.Row="1">
+                        <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="8"/>

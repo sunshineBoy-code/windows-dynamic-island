@@ -19,6 +19,14 @@ public partial class SettingsWindow : Window
     private bool _initializing = true;
     private string _currentPage = "appearance";
 
+    private static readonly (string Key, string Label)[] ThemeOptions =
+    [
+        ("Nebula", "星云蓝紫（默认）"),
+        ("Aurora", "极光翡翠"),
+        ("Sunset", "暮霞玫瑰"),
+        ("Ocean", "深海蔚蓝")
+    ];
+
     private static readonly (string Key, string Label, string ModCap, string MainCap)[] HotKeyOptions =
     [
         ("Alt+I", "Alt + I（默认）", "Alt", "I"),
@@ -47,6 +55,12 @@ public partial class SettingsWindow : Window
 
     private void PopulateCombos()
     {
+        ThemeCombo.Items.Clear();
+        foreach (var (_, label) in ThemeOptions)
+        {
+            ThemeCombo.Items.Add(label);
+        }
+
         MonitorCombo.Items.Clear();
         var screens = Forms.Screen.AllScreens;
         for (int i = 0; i < screens.Length; i++)
@@ -65,6 +79,9 @@ public partial class SettingsWindow : Window
     private void LoadFromSettings()
     {
         _initializing = true;
+
+        var themeIdx = Array.FindIndex(ThemeOptions, x => x.Key == _settings.ThemePreset);
+        ThemeCombo.SelectedIndex = themeIdx >= 0 ? themeIdx : 0;
 
         AutoDockCheck.IsChecked = _settings.AutoDockIdle;
         DockedWidthSlider.Value = _settings.DockedBarWidth;
@@ -104,6 +121,14 @@ public partial class SettingsWindow : Window
         PreviewDockedBar.Height = h;
         var r = Math.Min(h, 8);
         PreviewDockedBar.CornerRadius = new CornerRadius(0, 0, r, r);
+
+        var themeKey = ThemeCombo.SelectedIndex >= 0 && ThemeCombo.SelectedIndex < ThemeOptions.Length
+            ? ThemeOptions[ThemeCombo.SelectedIndex].Key
+            : _settings.ThemePreset;
+        var palette = ThemeService.GetPalette(themeKey);
+        PreviewDockedBar.Background = palette.BackgroundBrush;
+        PreviewDockedBar.BorderBrush = palette.BorderBrush;
+        PreviewAccentLine.Background = palette.AccentLineBrush;
     }
 
     private void UpdateKeyCaps()
@@ -176,6 +201,11 @@ public partial class SettingsWindow : Window
     {
         if (_initializing) return;
 
+        if (ThemeCombo.SelectedIndex >= 0 && ThemeCombo.SelectedIndex < ThemeOptions.Length)
+        {
+            _settings.ThemePreset = ThemeOptions[ThemeCombo.SelectedIndex].Key;
+            UpdatePreviewAndLabels();
+        }
         _settings.AutoDockIdle = AutoDockCheck.IsChecked == true;
         _settings.DockedBarWidth = (int)Math.Round(DockedWidthSlider.Value);
         _settings.DockedBarHeight = (int)Math.Round(DockedHeightSlider.Value);
@@ -217,6 +247,7 @@ public partial class SettingsWindow : Window
     private void ResetBtn_Click(object sender, RoutedEventArgs e)
     {
         var defaults = new AppSettings();
+        _settings.ThemePreset = defaults.ThemePreset;
         _settings.AutoDockIdle = defaults.AutoDockIdle;
         _settings.DockedBarWidth = defaults.DockedBarWidth;
         _settings.DockedBarHeight = defaults.DockedBarHeight;
