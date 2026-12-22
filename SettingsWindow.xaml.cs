@@ -21,10 +21,10 @@ public partial class SettingsWindow : Window
 
     private static readonly (string Key, string Label)[] ThemeOptions =
     [
-        ("MacGraphite", "macOS 深空石墨（默认）"),
-        ("Midnight", "macOS 午夜钛金属"),
-        ("Titanium", "macOS 沙漠钛金"),
-        ("Sonoma", "macOS Sonoma 雾蓝")
+        ("MacWhite", "macOS 冰川白（默认）"),
+        ("MacStarlight", "macOS 星光暖白"),
+        ("MacGraphite", "macOS 深空石墨"),
+        ("Midnight", "macOS 午夜钛金属")
     ];
 
     private static readonly (string Key, string Label, string ModCap, string MainCap)[] HotKeyOptions =
@@ -167,16 +167,18 @@ public partial class SettingsWindow : Window
             _ => "外观与预览"
         };
 
-        var activeBg = new SolidColorBrush(Color.FromArgb(34, 255, 255, 255));
-        var activeBorder = new SolidColorBrush(Color.FromArgb(46, 255, 255, 255));
-        var idleFg = new SolidColorBrush(Color.FromArgb(153, 255, 255, 255));
+        var palette = ThemeService.GetPalette(_settings.ThemePreset);
+        var activeBg = new SolidColorBrush(palette.ActiveTabBg);
+        var activeBorder = new SolidColorBrush(palette.CardBorder);
+        var activeFg = new SolidColorBrush(palette.TextPrimary);
+        var idleFg = new SolidColorBrush(palette.TextSecondary);
 
         void StyleNav(System.Windows.Controls.Button btn, string tag)
         {
             bool active = tag == page;
             btn.Background = active ? activeBg : Brushes.Transparent;
             btn.BorderBrush = active ? activeBorder : Brushes.Transparent;
-            btn.Foreground = active ? Brushes.White : idleFg;
+            btn.Foreground = active ? activeFg : idleFg;
         }
 
         StyleNav(NavAppearanceBtn, "appearance");
@@ -202,6 +204,7 @@ public partial class SettingsWindow : Window
         {
             _settings.ThemePreset = ThemeOptions[ThemeCombo.SelectedIndex].Key;
             UpdatePreviewAndLabels();
+            SwitchPage(_currentPage);
         }
         _settings.AutoDockIdle = AutoDockCheck.IsChecked == true;
         _settings.DockedBarWidth = (int)Math.Round(DockedWidthSlider.Value);

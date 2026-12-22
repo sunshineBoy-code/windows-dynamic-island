@@ -4,9 +4,40 @@
              StartupUri="MainWindow.xaml"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
+        <!-- 默认 Apple 冰川白语义色刷（运行时由 ThemeService 动态更新） -->
+        <LinearGradientBrush x:Key="ThemeSurfaceBrush" StartPoint="0.5,0" EndPoint="0.5,1">
+            <GradientStop Color="#F4F8F9FC" Offset="0"/>
+            <GradientStop Color="#EEEBEFF5" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="ThemeBorderBrush" StartPoint="0.5,0" EndPoint="0.5,1">
+            <GradientStop Color="#FFFFFFFF" Offset="0"/>
+            <GradientStop Color="#A0C4CCDA" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="ThemeAccentLineBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+            <GradientStop Color="#007AFF" Offset="0"/>
+            <GradientStop Color="#5AC8FA" Offset="1"/>
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="ThemeCardBgBrush" Color="#BEFFFFFF"/>
+        <SolidColorBrush x:Key="ThemeCardBorderBrush" Color="#1A000000"/>
+        <SolidColorBrush x:Key="ThemeControlBgBrush" Color="#10000000"/>
+        <SolidColorBrush x:Key="ThemeActiveTabBrush" Color="#FFFFFFFF"/>
+        <SolidColorBrush x:Key="ThemeTextPrimaryBrush" Color="#FF1D1D1F"/>
+        <SolidColorBrush x:Key="ThemeTextSecondaryBrush" Color="#FF515154"/>
+        <SolidColorBrush x:Key="ThemeTextMutedBrush" Color="#FF86868B"/>
+        <SolidColorBrush x:Key="ThemeAccentBrush" Color="#FF007AFF"/>
+        <SolidColorBrush x:Key="ThemePlayBtnBgBrush" Color="#FF1D1D1F"/>
+        <SolidColorBrush x:Key="ThemePlayBtnFgBrush" Color="#FFFFFFFF"/>
+        <SolidColorBrush x:Key="ThemeTrackBgBrush" Color="#1E000000"/>
+        <SolidColorBrush x:Key="ThemeHoverBgBrush" Color="#14000000"/>
+        <SolidColorBrush x:Key="ThemeSidebarBgBrush" Color="#82F0F2F7"/>
+        <SolidColorBrush x:Key="ThemeBadgeTextBrush" Color="#FF0066CC"/>
+        <SolidColorBrush x:Key="ThemeBadgeBgBrush" Color="#1A007AFF"/>
+        <SolidColorBrush x:Key="ThemeGreenTextBrush" Color="#FF16824A"/>
+        <SolidColorBrush x:Key="ThemeGreenBgBrush" Color="#1C16A34A"/>
+
         <Style x:Key="PillTabButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#99FFFFFF"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSecondaryBrush}"/>
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="10,4"/>
@@ -20,8 +51,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#1EFFFFFF"/>
-                                <Setter Property="Foreground" Value="#FFFFFFFF"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ThemeHoverBgBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -31,7 +62,7 @@
 
         <Style x:Key="IconCircleButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#D9FFFFFF"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSecondaryBrush}"/>
             <Setter Property="Width" Value="30"/>
             <Setter Property="Height" Value="30"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -44,7 +75,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#24FFFFFF"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ThemeHoverBgBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimaryBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -53,8 +85,8 @@
         </Style>
 
         <Style x:Key="PrimaryPlayButton" TargetType="Button">
-            <Setter Property="Background" Value="#FFFFFFFF"/>
-            <Setter Property="Foreground" Value="#FF090B10"/>
+            <Setter Property="Background" Value="{DynamicResource ThemePlayBtnBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemePlayBtnFgBrush}"/>
             <Setter Property="Width" Value="34"/>
             <Setter Property="Height" Value="34"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -67,7 +99,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#E6FFFFFF"/>
+                                <Setter Property="Opacity" Value="0.88"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>

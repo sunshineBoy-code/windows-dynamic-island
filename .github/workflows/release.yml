@@ -53,13 +53,10 @@ jobs:
         with:
           name: "Pillux ${{ github.ref_name }}"
           body: |
-            ## Pillux v2.2.0 纯正 macOS 磨砂玻璃设计风格
-            - **4 套 Apple / macOS 原生质感主题**（告别电竞紫蓝与死黑）：
-              - **macOS 深空石墨（默认）**：Apple 控制中心同款半透明石墨磨砂玻璃 + 1px 顶部银白微高光边 + System Blue (`#0A84FF`) 点缀；
-              - **macOS 午夜钛金属**：冷调深蓝灰磨砂玻璃 + 钛银玻璃边；
-              - **macOS 沙漠钛金**：暖调高级哑光钛灰 + 暖香槟细边；
-              - **macOS Sonoma 雾蓝**：清透柔和蓝青磨砂玻璃。
-            - **设置窗口视觉同步**：开关与主按钮全面统一为经典 macOS System Blue (`#0A84FF`) 与银白玻璃描边，克制耐看。
+            ## Pillux v2.3.0 苹果冰川白主题 & 极简右键菜单
+            - **默认焕新为 Apple 冰川白磨砂玻璃（macOS Light Glass）**：彻底告别黑色压抑感！通透浅白磨砂底色 + 纯白高光描边 + Apple 深炭黑文字与 System Blue (`#007AFF`) 点缀，主岛与设置窗同步轻盈清爽。
+            - **全自动深/浅主题引擎**：内置 4 套 macOS 主题一键实时无缝切换（`macOS 冰川白（默认）` / `macOS 星光暖白` / `macOS 深空石墨` / `macOS 午夜钛金属`），所有卡片、按钮、文字自动适配高对比度。
+            - **极简清爽右键菜单**：将原本杂乱的托盘与胶囊右键菜单精简整理为最常用的 5 项（展开/收起、设置...、检查更新、显示/隐藏、退出），所有细分开关统一收归可视化设置面板。
           files: |
             ./dist-installer/Pillux-Setup-*.exe
             ./publish/Pillux-Portable-*-win-x64.exe

@@ -18,7 +18,7 @@
         Loaded="Window_Loaded">
 
     <Grid Background="Transparent">
-        <!-- 顶部隐形扩展触发热区（高度14px，鼠标轻推屏幕顶部中央即可唤醒纤薄黑条） -->
+        <!-- 顶部隐形扩展触发热区（高度14px，鼠标轻推屏幕顶部中央即可轻松唤醒） -->
         <Border x:Name="TopTriggerZone"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
@@ -30,7 +30,7 @@
                 MouseLeave="IslandBorder_MouseLeave"
                 MouseLeftButtonUp="IslandBorder_MouseLeftButtonUp"/>
 
-        <!-- Pillux 主体胶囊（仅此区域接收鼠标事件，外部透明区域自动穿透） -->
+        <!-- Pillux 主体胶囊（默认 Apple 冰川白磨砂玻璃，支持 4 套 macOS 主题动态切换） -->
         <Border x:Name="IslandBorder"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
@@ -39,53 +39,39 @@
                 Height="7"
                 CornerRadius="0,0,7,7"
                 BorderThickness="1,0,1,1"
+                Background="{DynamicResource ThemeSurfaceBrush}"
+                BorderBrush="{DynamicResource ThemeBorderBrush}"
                 ClipToBounds="True"
                 Cursor="Hand"
                 MouseEnter="IslandBorder_MouseEnter"
                 MouseLeave="IslandBorder_MouseLeave"
                 MouseLeftButtonUp="IslandBorder_MouseLeftButtonUp">
-            <Border.BorderBrush>
-                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                    <GradientStop Color="#62FFFFFF" Offset="0"/>
-                    <GradientStop Color="#1AFFFFFF" Offset="1"/>
-                </LinearGradientBrush>
-            </Border.BorderBrush>
+            <!-- 精简清爽的 5 项右键菜单 -->
             <Border.ContextMenu>
-                <ContextMenu Opened="IslandContextMenu_Opened">
+                <ContextMenu>
                     <MenuItem Header="展开 / 收起 Pillux" Click="MenuToggleExpand_Click"/>
-                    <MenuItem Header="⚙ 设置..." Click="MenuOpenSettings_Click"/>
-                    <MenuItem x:Name="MenuAutoDockItem" Header="空闲自动收纳为顶部细条" IsCheckable="True" IsChecked="True" Click="MenuAutoDock_Click"/>
-                    <MenuItem x:Name="MenuAutoStartItem" Header="开机自动启动" IsCheckable="True" Click="MenuAutoStart_Click"/>
-                    <MenuItem x:Name="MenuMonitorsItem" Header="显示屏幕"/>
-                    <Separator/>
-                    <MenuItem Header="检查更新..." Click="MenuCheckUpdate_Click"/>
-                    <MenuItem Header="重新居中" Click="MenuCenter_Click"/>
+                    <MenuItem Header="设置..." Click="MenuOpenSettings_Click"/>
+                    <MenuItem Header="检查更新" Click="MenuCheckUpdate_Click"/>
                     <Separator/>
                     <MenuItem Header="隐藏 Pillux" Click="MenuHide_Click"/>
                     <MenuItem Header="退出" Click="MenuExit_Click"/>
                 </ContextMenu>
             </Border.ContextMenu>
-            <Border.Background>
-                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                    <GradientStop Color="#E02A2B30" Offset="0"/>
-                    <GradientStop Color="#EA1C1D22" Offset="1"/>
-                </LinearGradientBrush>
-            </Border.Background>
             <Border.Effect>
-                <DropShadowEffect x:Name="IslandShadow" Color="#000000" BlurRadius="26" ShadowDepth="8" Opacity="0.55"/>
+                <DropShadowEffect x:Name="IslandShadow" Color="#1C2434" BlurRadius="24" ShadowDepth="6" Opacity="0.22"/>
             </Border.Effect>
 
             <Grid>
-                <!-- 0. 顶部收纳极简黑条态 -->
+                <!-- 0. 顶部收纳极简细条态 -->
                 <Grid x:Name="DockedBarView" Visibility="Visible">
                     <Border x:Name="DockedAccentLine"
                             Height="2"
-                            Width="36"
+                            Width="44"
                             CornerRadius="1"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Bottom"
                             Margin="0,0,0,1.5"
-                            Background="#38FFFFFF"/>
+                            Background="{DynamicResource ThemeAccentLineBrush}"/>
                 </Grid>
 
                 <!-- 1. 休眠态胶囊 -->
@@ -96,14 +82,10 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse Width="7" Height="7" Fill="#34D399" Margin="0,0,8,0">
-                            <Ellipse.Effect>
-                                <DropShadowEffect Color="#34D399" BlurRadius="8" ShadowDepth="0" Opacity="0.9"/>
-                            </Ellipse.Effect>
-                        </Ellipse>
-                        <TextBlock x:Name="IdleClockText" Text="12:00" Foreground="#EBFFFFFF" FontSize="12" FontWeight="SemiBold"/>
+                        <Ellipse Width="7" Height="7" Fill="#34C759" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="IdleClockText" Text="12:00" Foreground="{DynamicResource ThemeTextPrimaryBrush}" FontSize="12" FontWeight="SemiBold"/>
                     </StackPanel>
-                    <TextBlock x:Name="IdleRightBadge" Grid.Column="2" Text="Pillux" Foreground="#73FFFFFF" FontSize="11" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="IdleRightBadge" Grid.Column="2" Text="Pillux" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="11" VerticalAlignment="Center"/>
                 </Grid>
 
                 <!-- 2. 紧凑媒体播放态 -->
@@ -117,8 +99,8 @@
                     <Border Width="24" Height="24" CornerRadius="6" ClipToBounds="True" VerticalAlignment="Center">
                         <Border.Background>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Color="#6366F1" Offset="0"/>
-                                <GradientStop Color="#EC4899" Offset="1"/>
+                                <GradientStop Color="#007AFF" Offset="0"/>
+                                <GradientStop Color="#5AC8FA" Offset="1"/>
                             </LinearGradientBrush>
                         </Border.Background>
                         <Grid>
@@ -131,7 +113,7 @@
                                Grid.Column="1"
                                Margin="9,0,8,0"
                                Text="Midnight City"
-                               Foreground="#F2FFFFFF"
+                               Foreground="{DynamicResource ThemeTextPrimaryBrush}"
                                FontSize="12"
                                FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis"
@@ -139,10 +121,10 @@
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Height="14">
-                            <Border x:Name="EqBar1" Width="2.5" Height="6" Background="#38BDF8" CornerRadius="1.5" VerticalAlignment="Bottom" Margin="0,0,2,0"/>
-                            <Border x:Name="EqBar2" Width="2.5" Height="12" Background="#A78BFA" CornerRadius="1.5" VerticalAlignment="Bottom" Margin="0,0,2,0"/>
-                            <Border x:Name="EqBar3" Width="2.5" Height="8" Background="#E879F9" CornerRadius="1.5" VerticalAlignment="Bottom" Margin="0,0,2,0"/>
-                            <Border x:Name="EqBar4" Width="2.5" Height="10" Background="#818CF8" CornerRadius="1.5" VerticalAlignment="Bottom"/>
+                            <Border x:Name="EqBar1" Width="2.5" Height="6" Background="#007AFF" CornerRadius="1.5" VerticalAlignment="Bottom" Margin="0,0,2,0"/>
+                            <Border x:Name="EqBar2" Width="2.5" Height="12" Background="#5AC8FA" CornerRadius="1.5" VerticalAlignment="Bottom" Margin="0,0,2,0"/>
+                            <Border x:Name="EqBar3" Width="2.5" Height="8" Background="#5856D6" CornerRadius="1.5" VerticalAlignment="Bottom" Margin="0,0,2,0"/>
+                            <Border x:Name="EqBar4" Width="2.5" Height="10" Background="#007AFF" CornerRadius="1.5" VerticalAlignment="Bottom"/>
                         </StackPanel>
                     </StackPanel>
                 </Grid>
@@ -155,31 +137,31 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="HudIconText" Text="🔊" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <Border Grid.Column="1" Height="6" CornerRadius="3" Background="#26FFFFFF" VerticalAlignment="Center" ClipToBounds="True">
+                    <Border Grid.Column="1" Height="6" CornerRadius="3" Background="{DynamicResource ThemeTrackBgBrush}" VerticalAlignment="Center" ClipToBounds="True">
                         <Border x:Name="HudProgressFill" HorizontalAlignment="Left" Width="80" CornerRadius="3">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                                    <GradientStop Color="#38BDF8" Offset="0"/>
-                                    <GradientStop Color="#A78BFA" Offset="1"/>
+                                    <GradientStop Color="#007AFF" Offset="0"/>
+                                    <GradientStop Color="#5AC8FA" Offset="1"/>
                                 </LinearGradientBrush>
                             </Border.Background>
                         </Border>
                     </Border>
-                    <TextBlock x:Name="HudPercentText" Grid.Column="2" Text="72%" Foreground="#F0FFFFFF" FontSize="11" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="HudPercentText" Grid.Column="2" Text="72%" Foreground="{DynamicResource ThemeTextPrimaryBrush}" FontSize="11" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
                 </Grid>
 
-                <!-- 4. 消息回馈胶囊（复制成功 / 下载完成 / 蓝牙连接 / 检查更新） -->
+                <!-- 4. 消息回馈胶囊 -->
                 <Grid x:Name="ToastView" Margin="14,0" Visibility="Collapsed">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Border x:Name="ToastBadge" Width="20" Height="20" CornerRadius="10" Background="#2E34D399" VerticalAlignment="Center" Margin="0,0,7,0">
-                            <TextBlock x:Name="ToastIconText" Text="✓" Foreground="#34D399" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border x:Name="ToastBadge" Width="20" Height="20" CornerRadius="10" Background="{DynamicResource ThemeGreenBgBrush}" VerticalAlignment="Center" Margin="0,0,7,0">
+                            <TextBlock x:Name="ToastIconText" Text="✓" Foreground="{DynamicResource ThemeGreenTextBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock x:Name="ToastTitleText" Text="已复制" Foreground="#34D399" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="ToastDetailText" Text="" Foreground="#C8FFFFFF" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="175" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <TextBlock x:Name="ToastTitleText" Text="已复制" Foreground="{DynamicResource ThemeGreenTextBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ToastDetailText" Text="" Foreground="{DynamicResource ThemeTextSecondaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="175" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                     </StackPanel>
                 </Grid>
 
-                <!-- 5. 展开态大卡片（NotchIsland 启发式 5 模块工作台布局） -->
+                <!-- 5. 展开态大卡片（5 模块高效工作台） -->
                 <Grid x:Name="ExpandedView" Margin="16,13,16,11" Visibility="Collapsed" Cursor="Arrow">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -195,7 +177,7 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <Border Background="#12FFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" CornerRadius="14" Padding="2">
+                        <Border Background="{DynamicResource ThemeControlBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="2">
                             <StackPanel Orientation="Horizontal">
                                 <Button x:Name="TabMediaBtn" Content="🎵 媒体" Style="{StaticResource PillTabButton}" Click="TabMediaBtn_Click" ToolTip="Ctrl+1"/>
                                 <Button x:Name="TabClipBtn" Content="📋 剪贴板" Style="{StaticResource PillTabButton}" Click="TabClipBtn_Click" ToolTip="Ctrl+2 / Alt+Shift+V"/>
@@ -206,9 +188,9 @@
                         </Border>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock x:Name="BatteryText" Text="🔋 86%" Foreground="#B3FFFFFF" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <Button Content="⚙" Width="22" Height="22" FontSize="11" Background="#16FFFFFF" Margin="0,0,5,0" Style="{StaticResource IconCircleButton}" Click="MenuOpenSettings_Click" ToolTip="设置"/>
-                            <Button Content="✕" Width="22" Height="22" FontSize="10" Background="#16FFFFFF" Style="{StaticResource IconCircleButton}" Click="CollapseBtn_Click" ToolTip="收起 (Esc)"/>
+                            <TextBlock x:Name="BatteryText" Text="🔋 86%" Foreground="{DynamicResource ThemeTextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <Button Content="⚙" Width="22" Height="22" FontSize="11" Background="{DynamicResource ThemeControlBgBrush}" Margin="0,0,5,0" Style="{StaticResource IconCircleButton}" Click="MenuOpenSettings_Click" ToolTip="设置"/>
+                            <Button Content="✕" Width="22" Height="22" FontSize="10" Background="{DynamicResource ThemeControlBgBrush}" Style="{StaticResource IconCircleButton}" Click="CollapseBtn_Click" ToolTip="收起 (Esc)"/>
                         </StackPanel>
                     </Grid>
 
@@ -220,50 +202,39 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <!-- 上半区：媒体播放器 -->
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
 
-                            <Border Width="54" Height="54" CornerRadius="12" ClipToBounds="True" BorderBrush="#1FFFFFFF" BorderThickness="1">
+                            <Border Width="54" Height="54" CornerRadius="12" ClipToBounds="True" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1">
                                 <Border.Background>
                                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#4F46E5" Offset="0"/>
-                                        <GradientStop Color="#9333EA" Offset="0.5"/>
-                                        <GradientStop Color="#EC4899" Offset="1"/>
+                                        <GradientStop Color="#007AFF" Offset="0"/>
+                                        <GradientStop Color="#5AC8FA" Offset="1"/>
                                     </LinearGradientBrush>
                                 </Border.Background>
                                 <Grid>
-                                    <TextBlock Text="♫" Foreground="#CCFFFFFF" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <TextBlock Text="♫" Foreground="White" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     <Image x:Name="ExpandedAlbumImage" Stretch="UniformToFill"/>
                                 </Grid>
                             </Border>
 
                             <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                                <TextBlock x:Name="ExpandedTitleText" Text="未在播放媒体" Foreground="White" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock x:Name="ExpandedArtistText" Text="打开音乐或浏览器视频即可联动" Foreground="#8CFFFFFF" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="0,1,0,6"/>
+                                <TextBlock x:Name="ExpandedTitleText" Text="未在播放媒体" Foreground="{DynamicResource ThemeTextPrimaryBrush}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="ExpandedArtistText" Text="打开音乐或浏览器视频即可联动" Foreground="{DynamicResource ThemeTextSecondaryBrush}" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="0,1,0,6"/>
 
-                                <Border x:Name="MediaProgressTrack" Height="6" CornerRadius="3" Background="#22FFFFFF" ClipToBounds="True" Cursor="Hand" MouseLeftButtonUp="MediaProgressTrack_MouseLeftButtonUp">
-                                    <Border x:Name="MediaProgressFill" HorizontalAlignment="Left" Width="0" CornerRadius="3">
-                                        <Border.Background>
-                                            <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                                                <GradientStop Color="#38BDF8" Offset="0"/>
-                                                <GradientStop Color="#A78BFA" Offset="0.5"/>
-                                                <GradientStop Color="#F472B6" Offset="1"/>
-                                            </LinearGradientBrush>
-                                        </Border.Background>
-                                    </Border>
+                                <Border x:Name="MediaProgressTrack" Height="6" CornerRadius="3" Background="{DynamicResource ThemeTrackBgBrush}" ClipToBounds="True" Cursor="Hand" MouseLeftButtonUp="MediaProgressTrack_MouseLeftButtonUp">
+                                    <Border x:Name="MediaProgressFill" HorizontalAlignment="Left" Width="0" CornerRadius="3" Background="{DynamicResource ThemeAccentLineBrush}"/>
                                 </Border>
                                 <Grid Margin="0,2,0,0">
-                                    <TextBlock x:Name="MediaPosText" Text="0:00" Foreground="#66FFFFFF" FontSize="9.5" HorizontalAlignment="Left"/>
-                                    <TextBlock x:Name="MediaDurText" Text="0:00" Foreground="#66FFFFFF" FontSize="9.5" HorizontalAlignment="Right"/>
+                                    <TextBlock x:Name="MediaPosText" Text="0:00" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="9.5" HorizontalAlignment="Left"/>
+                                    <TextBlock x:Name="MediaDurText" Text="0:00" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="9.5" HorizontalAlignment="Right"/>
                                 </Grid>
                             </StackPanel>
                         </Grid>
 
-                        <!-- 中间：播放控制 + 系统音量 -->
                         <Grid Grid.Row="1" Margin="0,8,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -280,20 +251,20 @@
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock x:Name="VolIconText" Text="🔊" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                 <Slider x:Name="VolumeSlider" Width="128" Minimum="0" Maximum="100" Value="50" VerticalAlignment="Center" ValueChanged="VolumeSlider_ValueChanged"/>
-                                <TextBlock x:Name="VolValueText" Text="50%" Foreground="#99FFFFFF" FontSize="11" Width="34" TextAlignment="Right" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="VolValueText" Text="50%" Foreground="{DynamicResource ThemeTextSecondaryBrush}" FontSize="11" Width="34" TextAlignment="Right" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Grid>
 
                         <!-- 下半区：4 列常用应用快捷启动器 -->
-                        <Border Grid.Row="2" Background="#0BFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" CornerRadius="12" Padding="8,6">
+                        <Border Grid.Row="2" Background="{DynamicResource ThemeCardBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="8,6">
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
                                 <Grid Margin="2,0,2,5">
-                                    <TextBlock Text="⚡ 快捷启动（右键可移除）" Foreground="#73FFFFFF" FontSize="10" VerticalAlignment="Center"/>
-                                    <Button Content="+ 添加应用" HorizontalAlignment="Right" Padding="8,2" FontSize="10" Background="#16FFFFFF" Foreground="#D9FFFFFF" Style="{StaticResource PillTabButton}" Click="AddQuickAppBtn_Click"/>
+                                    <TextBlock Text="⚡ 快捷启动（右键移除）" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="10" VerticalAlignment="Center"/>
+                                    <Button Content="+ 添加应用" HorizontalAlignment="Right" Padding="8,2" FontSize="10" Background="{DynamicResource ThemeControlBgBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" Style="{StaticResource PillTabButton}" Click="AddQuickAppBtn_Click"/>
                                 </Grid>
                                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                                     <ItemsControl x:Name="QuickAppsControl">
@@ -304,13 +275,13 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="#12FFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" CornerRadius="9" Padding="6,5" Margin="3" Cursor="Hand"
+                                                <Border Background="{DynamicResource ThemeControlBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="9" Padding="6,5" Margin="3" Cursor="Hand"
                                                         MouseLeftButtonUp="QuickAppCard_Click"
                                                         MouseRightButtonUp="QuickAppCard_RightClick"
                                                         Tag="{Binding Id}" ToolTip="{Binding ExecutablePath}">
                                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding IconGlyph}" FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="{Binding Name}" Foreground="#EBFFFFFF" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="82" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="82" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </Border>
                                             </DataTemplate>
@@ -321,7 +292,7 @@
                         </Border>
                     </Grid>
 
-                    <!-- Tab 2：剪贴板历史（实时搜索 + 图片离线 OCR + 置顶） -->
+                    <!-- Tab 2：剪贴板历史 -->
                     <Grid x:Name="ClipboardPanel" Grid.Row="1" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -329,31 +300,30 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <!-- 实时搜索框 -->
-                        <Border Background="#12FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1" CornerRadius="9" Padding="8,4" Margin="0,0,0,7">
+                        <Border Background="{DynamicResource ThemeCardBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="9" Padding="8,4" Margin="0,0,0,7">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="🔍" Foreground="#73FFFFFF" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBox x:Name="ClipSearchBox" Grid.Column="1" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="#38BDF8" FontSize="11.5" VerticalContentAlignment="Center" TextChanged="ClipSearchBox_TextChanged"/>
-                                <TextBlock x:Name="ClipSearchPlaceholder" Grid.Column="1" Text="搜索剪贴板历史记录..." Foreground="#4DFFFFFF" FontSize="11" IsHitTestVisible="False" VerticalAlignment="Center"/>
+                                <TextBlock Text="🔍" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBox x:Name="ClipSearchBox" Grid.Column="1" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeTextPrimaryBrush}" CaretBrush="{DynamicResource ThemeAccentBrush}" FontSize="11.5" VerticalContentAlignment="Center" TextChanged="ClipSearchBox_TextChanged"/>
+                                <TextBlock x:Name="ClipSearchPlaceholder" Grid.Column="1" Text="搜索剪贴板历史记录..." Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="11" IsHitTestVisible="False" VerticalAlignment="Center"/>
                             </Grid>
                         </Border>
 
-                        <Border Grid.Row="1" Background="#0DFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="12" Padding="7">
+                        <Border Grid.Row="1" Background="{DynamicResource ThemeCardBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="7">
                             <Grid>
                                 <StackPanel x:Name="ClipEmptyHint" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <TextBlock Text="📋 暂无匹配的复制记录" Foreground="#B8FFFFFF" FontSize="12" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="支持文本、图片原图还原、离线 OCR 识字与 📌 置顶" Foreground="#59FFFFFF" FontSize="10" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                    <TextBlock Text="📋 暂无匹配的复制记录" Foreground="{DynamicResource ThemeTextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="支持文本、图片原图还原、离线 OCR 识字与 📌 置顶" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="10" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                                 </StackPanel>
 
                                 <ScrollViewer x:Name="ClipScroll" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
                                     <ItemsControl x:Name="ClipItemsControl">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="#12FFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" CornerRadius="9" Padding="8,5" Margin="0,0,0,5" Cursor="Hand" MouseLeftButtonUp="ClipRow_Click" Tag="{Binding Id}">
+                                                <Border Background="{DynamicResource ThemeControlBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="9" Padding="8,5" Margin="0,0,0,5" Cursor="Hand" MouseLeftButtonUp="ClipRow_Click" Tag="{Binding Id}">
                                                     <Grid>
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="Auto"/>
@@ -364,8 +334,8 @@
                                                             <ColumnDefinition Width="Auto"/>
                                                             <ColumnDefinition Width="Auto"/>
                                                         </Grid.ColumnDefinitions>
-                                                        <Border Background="#2434D399" CornerRadius="4" Padding="5,1" Margin="0,0,7,0" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding KindBadge}" Foreground="#6EE7B7" FontSize="9" FontWeight="Bold"/>
+                                                        <Border Background="{DynamicResource ThemeGreenBgBrush}" CornerRadius="4" Padding="5,1" Margin="0,0,7,0" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding KindBadge}" Foreground="{DynamicResource ThemeGreenTextBrush}" FontSize="9" FontWeight="Bold"/>
                                                         </Border>
                                                         <Border Grid.Column="1" Width="34" Height="22" CornerRadius="4" ClipToBounds="True" Margin="0,0,7,0" VerticalAlignment="Center">
                                                             <Border.Style>
@@ -380,8 +350,8 @@
                                                             </Border.Style>
                                                             <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
                                                         </Border>
-                                                        <TextBlock Grid.Column="2" Text="{Binding Preview}" Foreground="#F0FFFFFF" FontSize="11.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Content}"/>
-                                                        <Button Grid.Column="3" Content="识字" Padding="6,2" FontSize="9.5" Margin="6,0,4,0" Background="#2438BDF8" Foreground="#7DD3FC" Click="OcrClipItem_Click" Tag="{Binding Id}" ToolTip="Windows 离线 OCR 识别图片文字">
+                                                        <TextBlock Grid.Column="2" Text="{Binding Preview}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" FontSize="11.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Content}"/>
+                                                        <Button Grid.Column="3" Content="识字" Padding="6,2" FontSize="9.5" Margin="6,0,4,0" Background="{DynamicResource ThemeBadgeBgBrush}" Foreground="{DynamicResource ThemeBadgeTextBrush}" Click="OcrClipItem_Click" Tag="{Binding Id}" ToolTip="Windows 离线 OCR 识别图片文字">
                                                             <Button.Style>
                                                                 <Style TargetType="Button" BasedOn="{StaticResource PillTabButton}">
                                                                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -393,7 +363,7 @@
                                                                 </Style>
                                                             </Button.Style>
                                                         </Button>
-                                                        <TextBlock Grid.Column="4" Text="{Binding TimeLabel}" Foreground="#59FFFFFF" FontSize="9.5" Margin="4,0,4,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="4" Text="{Binding TimeLabel}" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="9.5" Margin="4,0,4,0" VerticalAlignment="Center"/>
                                                         <Button Grid.Column="5" Content="{Binding PinIcon}" Foreground="{Binding PinForeground}" Width="20" Height="20" FontSize="10" Style="{StaticResource IconCircleButton}" Click="PinClipItem_Click" Tag="{Binding Id}" ToolTip="置顶 / 取消置顶"/>
                                                         <Button Grid.Column="6" Content="×" Width="18" Height="18" FontSize="10" Style="{StaticResource IconCircleButton}" Click="RemoveClipItem_Click" Tag="{Binding Id}" ToolTip="删除"/>
                                                     </Grid>
@@ -406,23 +376,23 @@
                         </Border>
 
                         <Grid Grid.Row="2" Margin="2,6,2,0">
-                            <TextBlock Text="点击复用（支持图片原图与离线 OCR），置顶项永久保留" Foreground="#59FFFFFF" FontSize="10" VerticalAlignment="Center"/>
-                            <Button Content="清空未置顶" HorizontalAlignment="Right" Style="{StaticResource PillTabButton}" Background="#14FFFFFF" Click="ClearClipBtn_Click"/>
+                            <TextBlock Text="点击复用（支持图片原图与离线 OCR），置顶项永久保留" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="10" VerticalAlignment="Center"/>
+                            <Button Content="清空未置顶" HorizontalAlignment="Right" Style="{StaticResource PillTabButton}" Background="{DynamicResource ThemeControlBgBrush}" Click="ClearClipBtn_Click"/>
                         </Grid>
                     </Grid>
 
-                    <!-- Tab 3：文件中转站（自动监听浏览器下载 + 拖入/拖出 + 一键 ZIP + OCR） -->
+                    <!-- Tab 3：文件中转站 -->
                     <Grid x:Name="ShelfPanel" Grid.Row="1" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <Border x:Name="DropZoneBorder" Background="#0DFFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="12" Padding="9">
+                        <Border x:Name="DropZoneBorder" Background="{DynamicResource ThemeCardBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="9">
                             <Grid>
                                 <StackPanel x:Name="ShelfEmptyHint" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <TextBlock Text="☁ 拖放文件到这里，或等待浏览器下载自动收入" Foreground="#B8FFFFFF" FontSize="12" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="按住文件卡片可直接拖出到微信 / 飞书 / 桌面，支持一键打包 ZIP" Foreground="#59FFFFFF" FontSize="10" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                    <TextBlock Text="☁ 拖放文件到这里，或等待浏览器下载自动收入" Foreground="{DynamicResource ThemeTextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="按住文件卡片可直接拖出到微信 / 飞书 / 桌面，支持一键打包 ZIP" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="10" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                                 </StackPanel>
 
                                 <ScrollViewer x:Name="ShelfScroll" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
@@ -434,7 +404,7 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="#14FFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="10" Padding="8" Margin="3" Cursor="Hand"
+                                                <Border Background="{DynamicResource ThemeControlBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="8" Margin="3" Cursor="Hand"
                                                         PreviewMouseLeftButtonDown="ShelfCard_MouseDown"
                                                         MouseMove="ShelfCard_MouseMove"
                                                         MouseLeftButtonUp="ShelfCard_Click"
@@ -450,7 +420,7 @@
                                                                 <TextBlock Text="{Binding Extension}" Foreground="{Binding BadgeForeground}" FontSize="9" FontWeight="Bold"/>
                                                             </Border>
                                                             <Button Content="×" Width="16" Height="16" FontSize="10" DockPanel.Dock="Right" HorizontalAlignment="Right" Style="{StaticResource IconCircleButton}" Click="RemoveShelfItem_Click" Tag="{Binding Id}"/>
-                                                            <Button Content="OCR" Padding="5,1" FontSize="8.5" Margin="0,0,4,0" DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#2438BDF8" Foreground="#7DD3FC" Click="OcrShelfItem_Click" Tag="{Binding FilePath}" ToolTip="离线提取图片文字">
+                                                            <Button Content="OCR" Padding="5,1" FontSize="8.5" Margin="0,0,4,0" DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource ThemeBadgeBgBrush}" Foreground="{DynamicResource ThemeBadgeTextBrush}" Click="OcrShelfItem_Click" Tag="{Binding FilePath}" ToolTip="离线提取图片文字">
                                                                 <Button.Style>
                                                                     <Style TargetType="Button" BasedOn="{StaticResource PillTabButton}">
                                                                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -463,8 +433,8 @@
                                                                 </Button.Style>
                                                             </Button>
                                                         </DockPanel>
-                                                        <TextBlock Grid.Row="1" Text="{Binding FileName}" Foreground="#F0FFFFFF" FontSize="11" FontWeight="Medium" TextTrimming="CharacterEllipsis" Margin="0,5,0,0" ToolTip="{Binding FileName}"/>
-                                                        <TextBlock Grid.Row="2" Text="{Binding SizeText}" Foreground="#66FFFFFF" FontSize="9" Margin="0,2,0,0"/>
+                                                        <TextBlock Grid.Row="1" Text="{Binding FileName}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" FontSize="11" FontWeight="Medium" TextTrimming="CharacterEllipsis" Margin="0,5,0,0" ToolTip="{Binding FileName}"/>
+                                                        <TextBlock Grid.Row="2" Text="{Binding SizeText}" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="9" Margin="0,2,0,0"/>
                                                     </Grid>
                                                 </Border>
                                             </DataTemplate>
@@ -475,15 +445,15 @@
                         </Border>
 
                         <Grid Grid.Row="1" Margin="2,7,2,0">
-                            <TextBlock Text="单击打开，按住拖出；已自动监听「下载」目录" Foreground="#59FFFFFF" FontSize="10" VerticalAlignment="Center"/>
+                            <TextBlock Text="单击打开，按住拖出；已自动监听「下载」目录" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="10" VerticalAlignment="Center"/>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button Content="📦 打包 ZIP" Padding="9,3" Margin="0,0,6,0" Background="#246366F1" Foreground="#C7D2FE" Style="{StaticResource PillTabButton}" Click="PackZipBtn_Click"/>
-                                <Button Content="清空" Padding="9,3" Background="#14FFFFFF" Style="{StaticResource PillTabButton}" Click="ClearShelfBtn_Click"/>
+                                <Button Content="📦 打包 ZIP" Padding="9,3" Margin="0,0,6,0" Background="{DynamicResource ThemeBadgeBgBrush}" Foreground="{DynamicResource ThemeBadgeTextBrush}" Style="{StaticResource PillTabButton}" Click="PackZipBtn_Click"/>
+                                <Button Content="清空" Padding="9,3" Background="{DynamicResource ThemeControlBgBrush}" Style="{StaticResource PillTabButton}" Click="ClearShelfBtn_Click"/>
                             </StackPanel>
                         </Grid>
                     </Grid>
 
-                    <!-- Tab 4：系统概览（内存占用排行 + 本机 TCP 端口速查） -->
+                    <!-- Tab 4：系统概览 -->
                     <Grid x:Name="SystemPanel" Grid.Row="1" Visibility="Collapsed">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -493,14 +463,14 @@
                             </Grid.ColumnDefinitions>
 
                             <!-- 左栏：内存排行 -->
-                            <Border Grid.Column="0" Background="#0DFFFFFF" BorderBrush="#16FFFFFF" BorderThickness="1" CornerRadius="11" Padding="9,7">
+                            <Border Grid.Column="0" Background="{DynamicResource ThemeCardBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="9,7">
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="*"/>
                                     </Grid.RowDefinitions>
                                     <Grid Margin="0,0,0,5">
-                                        <TextBlock Text="🧠 内存占用 Top 应用" Foreground="#A5B4FC" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBlock Text="🧠 内存占用 Top 应用" Foreground="{DynamicResource ThemeBadgeTextBrush}" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         <Button Content="↻" Width="18" Height="18" FontSize="10" HorizontalAlignment="Right" Style="{StaticResource IconCircleButton}" Click="RefreshInsightsBtn_Click" ToolTip="立即刷新"/>
                                     </Grid>
                                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
@@ -513,8 +483,8 @@
                                                             <ColumnDefinition Width="Auto"/>
                                                             <ColumnDefinition Width="Auto"/>
                                                         </Grid.ColumnDefinitions>
-                                                        <TextBlock Text="{Binding DisplayName}" Foreground="#E6FFFFFF" FontSize="10.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                                        <TextBlock Grid.Column="1" Text="{Binding MemoryLabel}" Foreground="#7DD3FC" FontSize="10" Margin="6,0,4,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding DisplayName}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding MemoryLabel}" Foreground="{DynamicResource ThemeBadgeTextBrush}" FontSize="10" Margin="6,0,4,0" VerticalAlignment="Center"/>
                                                         <Button Grid.Column="2" Content="×" Width="16" Height="16" FontSize="9" Style="{StaticResource IconCircleButton}" Click="KillProcessBtn_Click" Tag="{Binding ProcessName}" ToolTip="结束进程"/>
                                                     </Grid>
                                                 </DataTemplate>
@@ -525,14 +495,14 @@
                             </Border>
 
                             <!-- 右栏：本机监听 TCP 端口 -->
-                            <Border Grid.Column="2" Background="#0DFFFFFF" BorderBrush="#16FFFFFF" BorderThickness="1" CornerRadius="11" Padding="9,7">
+                            <Border Grid.Column="2" Background="{DynamicResource ThemeCardBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="9,7">
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="*"/>
                                     </Grid.RowDefinitions>
                                     <Grid Margin="0,0,0,5">
-                                        <TextBlock Text="🔌 本机 TCP 监听端口" Foreground="#6EE7B7" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBlock Text="🔌 本机 TCP 监听端口" Foreground="{DynamicResource ThemeGreenTextBrush}" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         <Button Content="↻" Width="18" Height="18" FontSize="10" HorizontalAlignment="Right" Style="{StaticResource IconCircleButton}" Click="RefreshInsightsBtn_Click" ToolTip="立即刷新"/>
                                     </Grid>
                                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
@@ -544,10 +514,10 @@
                                                             <ColumnDefinition Width="Auto"/>
                                                             <ColumnDefinition Width="*"/>
                                                         </Grid.ColumnDefinitions>
-                                                        <Border Background="#2034D399" CornerRadius="4" Padding="5,1" Margin="0,0,6,0">
-                                                            <TextBlock Text="{Binding PortLabel}" Foreground="#6EE7B7" FontSize="10" FontWeight="SemiBold"/>
+                                                        <Border Background="{DynamicResource ThemeGreenBgBrush}" CornerRadius="4" Padding="5,1" Margin="0,0,6,0">
+                                                            <TextBlock Text="{Binding PortLabel}" Foreground="{DynamicResource ThemeGreenTextBrush}" FontSize="10" FontWeight="SemiBold"/>
                                                         </Border>
-                                                        <TextBlock Grid.Column="1" Text="{Binding ProcessName}" Foreground="#CCFFFFFF" FontSize="10.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding ProcessName}" Foreground="{DynamicResource ThemeTextSecondaryBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                                     </Grid>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -558,7 +528,7 @@
                         </Grid>
                     </Grid>
 
-                    <!-- Tab 5：快捷便签（5 份多草稿本地自动保存） -->
+                    <!-- Tab 5：快捷便签 -->
                     <Grid x:Name="NotesPanel" Grid.Row="1" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -575,17 +545,17 @@
                             </StackPanel>
 
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button Content="复制全文" Padding="8,3" Margin="0,0,5,0" Background="#16FFFFFF" Foreground="#D9FFFFFF" Style="{StaticResource PillTabButton}" Click="CopyNoteBtn_Click"/>
-                                <Button Content="清空" Padding="8,3" Background="#12FFFFFF" Style="{StaticResource PillTabButton}" Click="ClearNoteBtn_Click"/>
+                                <Button Content="复制全文" Padding="8,3" Margin="0,0,5,0" Background="{DynamicResource ThemeControlBgBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" Style="{StaticResource PillTabButton}" Click="CopyNoteBtn_Click"/>
+                                <Button Content="清空" Padding="8,3" Background="{DynamicResource ThemeControlBgBrush}" Style="{StaticResource PillTabButton}" Click="ClearNoteBtn_Click"/>
                             </StackPanel>
                         </Grid>
 
-                        <Border Grid.Row="1" Background="#0DFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1" CornerRadius="12" Padding="10,8">
+                        <Border Grid.Row="1" Background="{DynamicResource ThemeCardBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="10,8">
                             <TextBox x:Name="NoteEditorBox"
                                      Background="Transparent"
                                      BorderThickness="0"
-                                     Foreground="#F2FFFFFF"
-                                     CaretBrush="#38BDF8"
+                                     Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                                     CaretBrush="{DynamicResource ThemeAccentBrush}"
                                      FontSize="12"
                                      AcceptsReturn="True"
                                      TextWrapping="Wrap"
@@ -595,7 +565,7 @@
                     </Grid>
 
                     <!-- 底部迷你系统状态与麦克风静音栏 -->
-                    <Border Grid.Row="2" Margin="0,9,0,0" Padding="10,5" Background="#0DFFFFFF" BorderBrush="#12FFFFFF" BorderThickness="1" CornerRadius="10">
+                    <Border Grid.Row="2" Margin="0,9,0,0" Padding="10,5" Background="{DynamicResource ThemeCardBgBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1" CornerRadius="10">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -603,12 +573,12 @@
                             </Grid.ColumnDefinitions>
 
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock x:Name="NetDownText" Text="↓ 0 KB/s" Foreground="#7DD3FC" FontSize="10.5" FontWeight="Medium" Margin="0,0,10,0"/>
-                                <TextBlock x:Name="NetUpText" Text="↑ 0 KB/s" Foreground="#C4B5FD" FontSize="10.5" FontWeight="Medium" Margin="0,0,12,0"/>
-                                <TextBlock x:Name="CpuRamText" Text="CPU 0% · RAM 0%" Foreground="#80FFFFFF" FontSize="10.5"/>
+                                <TextBlock x:Name="NetDownText" Text="↓ 0 KB/s" Foreground="{DynamicResource ThemeBadgeTextBrush}" FontSize="10.5" FontWeight="Medium" Margin="0,0,10,0"/>
+                                <TextBlock x:Name="NetUpText" Text="↑ 0 KB/s" Foreground="{DynamicResource ThemeTextSecondaryBrush}" FontSize="10.5" FontWeight="Medium" Margin="0,0,12,0"/>
+                                <TextBlock x:Name="CpuRamText" Text="CPU 0% · RAM 0%" Foreground="{DynamicResource ThemeTextMutedBrush}" FontSize="10.5"/>
                             </StackPanel>
 
-                            <Button x:Name="MicMuteBtn" Grid.Column="1" Content="🎤 麦克风" FontSize="10.5" Padding="9,3" Background="#16FFFFFF" Foreground="#E6FFFFFF" Style="{StaticResource PillTabButton}" Click="MicMuteBtn_Click" ToolTip="一键切换麦克风静音"/>
+                            <Button x:Name="MicMuteBtn" Grid.Column="1" Content="🎤 麦克风" FontSize="10.5" Padding="9,3" Background="{DynamicResource ThemeControlBgBrush}" Foreground="{DynamicResource ThemeTextPrimaryBrush}" Style="{StaticResource PillTabButton}" Click="MicMuteBtn_Click" ToolTip="一键切换麦克风静音"/>
                         </Grid>
                     </Border>
                 </Grid>

@@ -48,9 +48,6 @@ public partial class MainWindow : Window
     private AppSettings _settings = new();
     private SettingsWindow? _settingsWindow;
     private Forms.NotifyIcon? _trayIcon;
-    private Forms.ToolStripMenuItem? _trayAutoDockItem;
-    private Forms.ToolStripMenuItem? _trayAutoStartItem;
-    private Forms.ToolStripMenuItem? _trayMonitorsItem;
     private nint _hwnd;
 
     private string[] _noteDrafts = new string[NotesService.DraftCount];
@@ -80,8 +77,6 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _settings = SettingsService.Load();
-        MenuAutoDockItem.IsChecked = _settings.AutoDockIdle;
-        MenuAutoStartItem.IsChecked = SettingsService.IsAutoStartEnabled();
 
         ShelfItemsControl.ItemsSource = _shelfItems;
         ClipItemsControl.ItemsSource = _filteredClipboardItems;
@@ -148,10 +143,12 @@ public partial class MainWindow : Window
 
     private void ApplyThemePalette()
     {
-        var palette = ThemeService.GetPalette(_settings.ThemePreset);
-        IslandBorder.Background = palette.BackgroundBrush;
-        IslandBorder.BorderBrush = palette.BorderBrush;
+        var palette = ThemeService.ApplyGlobalResources(_settings.ThemePreset);
         IslandShadow.Color = palette.ShadowColor;
+        IslandShadow.Opacity = palette.ShadowOpacity;
+        UpdateTabHighlight();
+        UpdateMicButtonUi();
+        SelectDraft(_activeDraftIndex);
     }
 
     private bool IsUserTyping() => NoteEditorBox.IsKeyboardFocusWithin || ClipSearchBox.IsKeyboardFocusWithin;
@@ -267,9 +264,6 @@ public partial class MainWindow : Window
         _settings = updated;
         _hoverExpandTimer.Interval = TimeSpan.FromMilliseconds(_settings.HoverExpandDelayMs);
         _leaveCollapseTimer.Interval = TimeSpan.FromMilliseconds(_settings.LeaveCollapseDelayMs);
-        MenuAutoDockItem.IsChecked = _settings.AutoDockIdle;
-        if (_trayAutoDockItem != null) _trayAutoDockItem.Checked = _settings.AutoDockIdle;
-        if (_trayAutoStartItem != null) _trayAutoStartItem.Checked = SettingsService.IsAutoStartEnabled();
         if (!_settings.HideOnFullscreen && _isHiddenForFullscreen)
         {
             _isHiddenForFullscreen = false;
@@ -278,7 +272,6 @@ public partial class MainWindow : Window
         RegisterConfiguredHotKeys();
         ApplyThemePalette();
         PositionTopCenter();
-        RebuildTrayMonitorsMenu();
         RefreshVisualState();
     }
 
@@ -298,7 +291,6 @@ public partial class MainWindow : Window
         {
             await Task.Delay(350);
             PositionTopCenter();
-            RebuildTrayMonitorsMenu();
         });
     }
 
@@ -335,13 +327,16 @@ public partial class MainWindow : Window
         NoteEditorBox.Text = _noteDrafts[_activeDraftIndex] ?? string.Empty;
         _loadingDraft = false;
 
-        var activeBg = new SolidColorBrush(Color.FromArgb(46, 56, 189, 248));
-        var idleBg = new SolidColorBrush(Color.FromArgb(18, 255, 255, 255));
+        var palette = ThemeService.GetPalette(_settings.ThemePreset);
+        var activeBg = new SolidColorBrush(palette.ActiveTabBg);
+        var activeFg = new SolidColorBrush(palette.TextPrimary);
+        var idleBg = new SolidColorBrush(palette.ControlBg);
+        var idleFg = new SolidColorBrush(palette.TextSecondary);
         System.Windows.Controls.Button[] btns = [DraftBtn0, DraftBtn1, DraftBtn2, DraftBtn3, DraftBtn4];
         for (int i = 0; i < btns.Length; i++)
         {
             btns[i].Background = i == _activeDraftIndex ? activeBg : idleBg;
-            btns[i].Foreground = i == _activeDraftIndex ? Brushes.White : new SolidColorBrush(Color.FromArgb(160, 255, 255, 255));
+            btns[i].Foreground = i == _activeDraftIndex ? activeFg : idleFg;
         }
     }
 
@@ -571,70 +566,24 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SelectMonitor(int index)
-    {
-        _settings.MonitorIndex = index;
-        SettingsService.Save(_settings);
-        PositionTopCenter();
-        RebuildTrayMonitorsMenu();
-    }
-
     private void InitTrayIcon()
     {
+        // 精简清爽的 5 项托盘右键菜单（所有细分开关已收归「设置...」）
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("展开 / 收起 Pillux", null, (_, _) => Dispatcher.Invoke(() =>
         {
             Show();
             SetExpanded(!_isExpanded);
         }));
-        menu.Items.Add("⚙ 设置...", null, (_, _) => Dispatcher.Invoke(OpenSettingsWindow));
-
-        _trayAutoDockItem = new Forms.ToolStripMenuItem("空闲自动收纳为顶部细条")
-        {
-            Checked = _settings.AutoDockIdle,
-            CheckOnClick = true
-        };
-        _trayAutoDockItem.Click += (_, _) => Dispatcher.Invoke(() =>
-        {
-            _settings.AutoDockIdle = _trayAutoDockItem.Checked;
-            MenuAutoDockItem.IsChecked = _settings.AutoDockIdle;
-            SettingsService.Save(_settings);
-            RefreshVisualState();
-        });
-        menu.Items.Add(_trayAutoDockItem);
-
-        _trayAutoStartItem = new Forms.ToolStripMenuItem("开机自动启动")
-        {
-            Checked = SettingsService.IsAutoStartEnabled(),
-            CheckOnClick = true
-        };
-        _trayAutoStartItem.Click += (_, _) => Dispatcher.Invoke(() =>
-        {
-            SettingsService.SetAutoStart(_trayAutoStartItem.Checked);
-            MenuAutoStartItem.IsChecked = _trayAutoStartItem.Checked;
-        });
-        menu.Items.Add(_trayAutoStartItem);
-
-        _trayMonitorsItem = new Forms.ToolStripMenuItem("显示屏幕");
-        menu.Items.Add(_trayMonitorsItem);
-        RebuildTrayMonitorsMenu();
-
+        menu.Items.Add("设置...", null, (_, _) => Dispatcher.Invoke(OpenSettingsWindow));
+        menu.Items.Add("检查更新", null, (_, _) => Dispatcher.Invoke(() => _ = CheckUpdateAsync()));
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("检查更新...", null, (_, _) => Dispatcher.Invoke(() => _ = CheckUpdateAsync()));
-        menu.Items.Add("显示 / 隐藏 Pillux", null, (_, _) => Dispatcher.Invoke(() =>
+        menu.Items.Add("显示 / 隐藏", null, (_, _) => Dispatcher.Invoke(() =>
         {
             if (IsVisible) Hide();
             else { PositionTopCenter(); Show(); }
         }));
-        menu.Items.Add("重新居中", null, (_, _) => Dispatcher.Invoke(PositionTopCenter));
-        menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("退出", null, (_, _) => Dispatcher.Invoke(ShutdownApp));
-
-        menu.Opening += (_, _) => Dispatcher.Invoke(() =>
-        {
-            if (_trayAutoStartItem != null) _trayAutoStartItem.Checked = SettingsService.IsAutoStartEnabled();
-            RebuildTrayMonitorsMenu();
-        });
+        menu.Items.Add("退出 Pillux", null, (_, _) => Dispatcher.Invoke(ShutdownApp));
 
         System.Drawing.Icon? icon = null;
         try
@@ -666,47 +615,6 @@ public partial class MainWindow : Window
                 });
             }
         };
-    }
-
-    private void RebuildTrayMonitorsMenu()
-    {
-        if (_trayMonitorsItem == null) return;
-        _trayMonitorsItem.DropDownItems.Clear();
-        var screens = Forms.Screen.AllScreens;
-        for (int i = 0; i < screens.Length; i++)
-        {
-            int captureIndex = i;
-            var s = screens[i];
-            var label = $"屏幕 {i + 1} ({s.Bounds.Width}×{s.Bounds.Height}){(s.Primary ? " [主屏]" : "")}";
-            var item = new Forms.ToolStripMenuItem(label)
-            {
-                Checked = i == Math.Clamp(_settings.MonitorIndex, 0, Math.Max(0, screens.Length - 1))
-            };
-            item.Click += (_, _) => Dispatcher.Invoke(() => SelectMonitor(captureIndex));
-            _trayMonitorsItem.DropDownItems.Add(item);
-        }
-    }
-
-    private void IslandContextMenu_Opened(object sender, RoutedEventArgs e)
-    {
-        MenuAutoDockItem.IsChecked = _settings.AutoDockIdle;
-        MenuAutoStartItem.IsChecked = SettingsService.IsAutoStartEnabled();
-
-        MenuMonitorsItem.Items.Clear();
-        var screens = Forms.Screen.AllScreens;
-        for (int i = 0; i < screens.Length; i++)
-        {
-            int captureIndex = i;
-            var s = screens[i];
-            var mi = new MenuItem
-            {
-                Header = $"屏幕 {i + 1} ({s.Bounds.Width}×{s.Bounds.Height}){(s.Primary ? " [主屏]" : "")}",
-                IsCheckable = true,
-                IsChecked = i == Math.Clamp(_settings.MonitorIndex, 0, Math.Max(0, screens.Length - 1))
-            };
-            mi.Click += (_, _) => SelectMonitor(captureIndex);
-            MenuMonitorsItem.Items.Add(mi);
-        }
     }
 
     private async Task CheckUpdateAsync()
@@ -1006,7 +914,6 @@ public partial class MainWindow : Window
         CompactMediaView.Visibility = Visibility.Collapsed;
         IdleView.Visibility = Visibility.Visible;
         IdleRightBadge.Text = "Pillux";
-        IdleRightBadge.Foreground = new SolidColorBrush(Color.FromArgb(140, 255, 255, 255));
         AnimateIsland(166, 38, new CornerRadius(19), topMargin: 8, isDockedBar: false);
     }
 
@@ -1064,10 +971,11 @@ public partial class MainWindow : Window
 
     private void UpdateTabHighlight()
     {
-        var activeBg = new SolidColorBrush(Color.FromArgb(42, 255, 255, 255));
-        var activeFg = Brushes.White;
+        var palette = ThemeService.GetPalette(_settings.ThemePreset);
+        var activeBg = new SolidColorBrush(palette.ActiveTabBg);
+        var activeFg = new SolidColorBrush(palette.TextPrimary);
         var idleBg = Brushes.Transparent;
-        var idleFg = new SolidColorBrush(Color.FromArgb(153, 255, 255, 255));
+        var idleFg = new SolidColorBrush(palette.TextSecondary);
 
         void SetTab(System.Windows.Controls.Button btn, string key, UIElement panel)
         {
@@ -1108,23 +1016,10 @@ public partial class MainWindow : Window
         }
     }
 
-    // 右键菜单事件
+    // 右键菜单事件（精简版）
     private void MenuToggleExpand_Click(object sender, RoutedEventArgs e) => SetExpanded(!_isExpanded);
     private void MenuOpenSettings_Click(object sender, RoutedEventArgs e) { e.Handled = true; OpenSettingsWindow(); }
-    private void MenuAutoDock_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.AutoDockIdle = MenuAutoDockItem.IsChecked;
-        if (_trayAutoDockItem != null) _trayAutoDockItem.Checked = _settings.AutoDockIdle;
-        SettingsService.Save(_settings);
-        RefreshVisualState();
-    }
-    private void MenuAutoStart_Click(object sender, RoutedEventArgs e)
-    {
-        SettingsService.SetAutoStart(MenuAutoStartItem.IsChecked);
-        if (_trayAutoStartItem != null) _trayAutoStartItem.Checked = MenuAutoStartItem.IsChecked;
-    }
     private void MenuCheckUpdate_Click(object sender, RoutedEventArgs e) => _ = CheckUpdateAsync();
-    private void MenuCenter_Click(object sender, RoutedEventArgs e) => PositionTopCenter();
     private void MenuHide_Click(object sender, RoutedEventArgs e) => Hide();
     private void MenuExit_Click(object sender, RoutedEventArgs e) => ShutdownApp();
 
@@ -1388,17 +1283,22 @@ public partial class MainWindow : Window
 
     private void UpdateMicButtonUi()
     {
+        var palette = ThemeService.GetPalette(_settings.ThemePreset);
         if (_micMuted)
         {
             MicMuteBtn.Content = "🔇 麦已静音";
-            MicMuteBtn.Background = new SolidColorBrush(Color.FromArgb(65, 244, 63, 94));
-            MicMuteBtn.Foreground = new SolidColorBrush(Color.FromRgb(253, 164, 175));
+            MicMuteBtn.Background = new SolidColorBrush(palette.IsLight
+                ? Color.FromArgb(32, 239, 68, 68)
+                : Color.FromArgb(65, 244, 63, 94));
+            MicMuteBtn.Foreground = new SolidColorBrush(palette.IsLight
+                ? Color.FromRgb(220, 38, 38)
+                : Color.FromRgb(253, 164, 175));
         }
         else
         {
             MicMuteBtn.Content = "🎤 麦克风";
-            MicMuteBtn.Background = new SolidColorBrush(Color.FromArgb(22, 255, 255, 255));
-            MicMuteBtn.Foreground = new SolidColorBrush(Color.FromArgb(230, 255, 255, 255));
+            MicMuteBtn.Background = new SolidColorBrush(palette.ControlBg);
+            MicMuteBtn.Foreground = new SolidColorBrush(palette.TextPrimary);
         }
     }
 
