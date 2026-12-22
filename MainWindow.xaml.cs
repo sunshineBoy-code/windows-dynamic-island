@@ -122,7 +122,7 @@ public partial class MainWindow : Window
         _leaveCollapseTimer.Tick += (_, _) =>
         {
             _leaveCollapseTimer.Stop();
-            if (!_isDraggingOutFile && !IsUserTyping())
+            if (!_isDraggingOutFile && !IsUserTyping() && !IsCursorInsideIslandPhysically() && !NativeInterop.IsForegroundScreenshotTool())
             {
                 SetExpanded(false);
             }
@@ -156,6 +156,23 @@ public partial class MainWindow : Window
     }
 
     private bool IsUserTyping() => NoteEditorBox.IsKeyboardFocusWithin || ClipSearchBox.IsKeyboardFocusWithin;
+
+    private bool IsCursorInsideIslandPhysically()
+    {
+        try
+        {
+            if (!IsVisible || IslandBorder.ActualWidth <= 0 || IslandBorder.ActualHeight <= 0) return false;
+            var topLeft = IslandBorder.PointToScreen(new Point(0, 0));
+            var bottomRight = IslandBorder.PointToScreen(new Point(IslandBorder.ActualWidth, IslandBorder.ActualHeight));
+            var pt = Forms.Control.MousePosition;
+            return pt.X >= topLeft.X - 6 && pt.X <= bottomRight.X + 6
+                && pt.Y >= topLeft.Y - 6 && pt.Y <= bottomRight.Y + 6;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
@@ -715,7 +732,8 @@ public partial class MainWindow : Window
 
     private async Task PollSystemAsync()
     {
-        var fullscreen = _settings.HideOnFullscreen && NativeInterop.IsFullscreenBusy();
+        // 展开态或正在截图时不自动隐藏，避免给 Pillux 截图时闪烁消失
+        var fullscreen = _settings.HideOnFullscreen && !_isExpanded && NativeInterop.IsFullscreenBusy();
         if (fullscreen && !_isHiddenForFullscreen)
         {
             _isHiddenForFullscreen = true;

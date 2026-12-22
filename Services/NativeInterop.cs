@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Management;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
@@ -42,6 +43,18 @@ public static class NativeInterop
 
     [DllImport("shell32.dll")]
     private static extern int SHQueryUserNotificationState(out int state);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(nint hWnd, out uint processId);
+
+    private static readonly HashSet<string> ScreenshotAndOverlayProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ScreenClippingHost", "SnippingTool", "Snipaste", "PixPin", "ShareX",
+        "WeChat", "Weixin", "QQ", "FSCapture", "Greenshot", "Flameshot", "Pillux"
+    };
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool AddClipboardFormatListener(nint hwnd);
@@ -90,8 +103,14 @@ public static class NativeInterop
         {
             if (SHQueryUserNotificationState(out var state) == 0)
             {
-                // 2 = QUNS_BUSY, 3 = QUNS_RUNNING_D3D_FULL_SCREEN
-                return state == 2 || state == 3;
+                // 3 = QUNS_RUNNING_D3D_FULL_SCREEN（真正的全屏游戏）
+                if (state == 3) return true;
+                // 2 = QUNS_BUSY：排除常见截图工具全屏遮罩，避免截图时闪烁隐藏
+                if (state == 2)
+                {
+                    if (IsForegroundScreenshotTool()) return false;
+                    return true;
+                }
             }
         }
         catch
@@ -99,6 +118,23 @@ public static class NativeInterop
             // ignore
         }
         return false;
+    }
+
+    public static bool IsForegroundScreenshotTool()
+    {
+        try
+        {
+            var fg = GetForegroundWindow();
+            if (fg == 0) return false;
+            GetWindowThreadProcessId(fg, out var pid);
+            if (pid == 0) return false;
+            using var proc = Process.GetProcessById((int)pid);
+            return ScreenshotAndOverlayProcesses.Contains(proc.ProcessName);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public static PowerSnapshot ReadPowerStatus()
